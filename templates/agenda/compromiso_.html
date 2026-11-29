@@ -316,7 +316,12 @@
 
     <div class="card shadow-sm mb-3">
         <div class="card-body">
-            <form method="get" class="row g-2 align-items-end">
+            <form method="get"
+                class="agenda-filtros"
+                style="display: grid;
+                        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+                        gap: 12px;
+                        align-items: end;">
 
                 <div class="col-md-4">
                     <label class="form-label" for="periodo">
@@ -611,7 +616,7 @@
                            id="q"
                            name="q"
                            value="{{ filtros.q|default:'' }}"
-                           placeholder="Solicitante u origen">
+                           placeholder="N.º de compromiso, solicitante u origen"
                 </div>
 
                 <div class="col-md-2">

@@ -35,28 +35,51 @@ from core.pagination import PageSizeMixin, PAGE_SIZE_OPTIONS, get_page_size
 from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
 from core.decorators import permiso_requerido
+from django.db.models import Q
 
 def _filtrar(qs, g):
-    """Filtros de la agenda (HU-12, RF-032): responsable, estado, territorio, fechas, período, plazo."""
-    for campo, filtro in (("funcionario", "funcionario_id"), ("estado", "estado"), ("periodo", "periodo_id"),
-                          ("delegacion", "delegacion_id"), ("fecha_desde", "fecha_comprometida__gte"),
-                          ("fecha_hasta", "fecha_comprometida__lte")):
+    """Filtros de la agenda (HU-12, RF-032): responsable, estado, territorio, fechas, período, plazo e identificador."""
+
+    for campo, filtro in (
+        ("funcionario", "funcionario_id"),
+        ("estado", "estado"),
+        ("periodo", "periodo_id"),
+        ("delegacion", "delegacion_id"),
+        ("fecha_desde", "fecha_comprometida__gte"),
+        ("fecha_hasta", "fecha_comprometida__lte"),
+    ):
         if g.get(campo):
             qs = qs.filter(**{filtro: g[campo]})
+
     if g.get("territorio", "").strip():
-        qs = qs.filter(territorio__icontains=g["territorio"].strip())
+        qs = qs.filter(
+            territorio__icontains=g["territorio"].strip()
+        )
+
     if g.get("q", "").strip():
         q = g["q"].strip()
-        qs = qs.filter(solicitante__icontains=q) | qs.filter(origen__icontains=q)
+
+        if q.isdigit():
+            qs = qs.filter(pk=int(q))
+        else:
+            qs = qs.filter(
+                Q(solicitante__icontains=q)
+                | Q(origen__icontains=q)
+                | Q(territorio__icontains=q)
+                | Q(observacion__icontains=q)
+                | Q(area_apoyo__icontains=q)
+            )
+
     plazo = g.get("plazo")
+
     if plazo == "vencido":
         qs = qs.vencidos()
     elif plazo == "por_vencer":
         qs = qs.por_vencer()
     elif plazo == "abiertos":
         qs = qs.abiertos()
-    return qs
 
+    return qs
 
 class OperativoMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_OPERATIVOS
