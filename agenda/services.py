@@ -379,8 +379,7 @@ class CRUDCompromiso:
                 "No se pudo identificar al funcionario que realiza el cambio."
             )
 
-        with
-        transaction.atomic():
+        with transaction.atomic():
             c = (
                 Compromiso.objects
                 .select_for_update()

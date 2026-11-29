@@ -457,7 +457,6 @@ class AccesoForm(BootstrapFormMixin, forms.Form):
 
         if usuario and usuario.pk:
             self.fields["username"].initial = usuario.username
-            self.fields["username"].disabled = True
             self.fields["email"].initial = usuario.email
 
             self.fields["password1"].help_text = (
