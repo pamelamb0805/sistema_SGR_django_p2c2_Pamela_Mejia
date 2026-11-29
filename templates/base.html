@@ -430,18 +430,24 @@
                         </a>
                     </li>
 
-
                     <!-- INGRESAR SOLICITUD VECINAL -->
                     <li class="nav-item">
                         <a class="nav-link {% if name == 'solicitud_publica' %}active{% endif %}"
-                        href="{% url 'solicitudes:publica' %}">
-                            <i class="bi bi-megaphone-fill"></i>
+                        href="{% url 'solicitudes:publica' %}"
+                        style="
+                            background-color: #f2d6d4;
+                            color: #641b1b;
+                            font-weight: 700;
+                            border: 1px solid #d9aaa6;
+                            border-radius: 8px;
+                            margin: 4px 8px;
+                            padding: 10px 12px;
+                        ">
+                            <i class="bi bi-megaphone-fill me-2" style="color: #641b1b;"></i>
                             Ingresar solicitud vecinal
                         </a>
                     </li>
                     
-                    
-
                     {% if sgr_funcionario %}
                     <li class="nav-item">
                         <a class="nav-link {% if name == 'mi_desempeno' %}active{% endif %}"
@@ -604,6 +610,22 @@
 
                     {% if user.is_superuser %}
                     <li class="sgr-nav-heading">Administración técnica</li>
+                    <!-- ADMINISTRACIÓN DE USUARIOS: SOLO ADMINISTRADOR / ROOT / SUPERUSUARIO -->
+                    <!-- ADMINISTRACIÓN DE USUARIOS: SOLO ADMINISTRADOR / ROOT / SUPERUSUARIO -->
+                    {% if user.is_superuser or user.username|lower == "root" or "Administrador" in sgr_roles %}
+
+                    <li class="sgr-nav-heading">Administración</li>
+
+                    <li class="nav-item">
+                        <a class="nav-link {% if ns == 'organizations' and name == 'usuario_list' %}active{% endif %}"
+                        href="{% url 'organizations:usuario_list' %}">
+                            <i class="bi bi-person-gear"></i>Administrar usuarios
+                        </a>
+                    </li>
+
+                    {% endif %}
+
+
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'admin:index' %}">
                             <i class="bi bi-shield-lock-fill"></i>Panel técnico
