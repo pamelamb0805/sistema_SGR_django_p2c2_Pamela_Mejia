@@ -13,9 +13,12 @@ from measurement.models import Indicador, Meta, Periodo
 from measurement.services import CRUDMeta, CRUDPeriodo
 from organizations.models import Cargo, Delegacion, Funcionario, FuncionarioRol, ItemMedible, Rol, Usuario
 
-from .models import Compromiso
-from .services import (
-    CRUDCompromiso, CRUDHistorialTransiciones, compromisos_visibles, funcionarios_asignables,
+from agenda.models import Compromiso
+from agenda.services import (
+    CRUDCompromiso,
+    CRUDHistorialTransiciones,
+    compromisos_visibles,
+    funcionarios_asignables,
 )
 
 CLAVE = "Clave-Segura-2026"
@@ -183,31 +186,88 @@ class IndicadorTests(BaseTestCase):
     def setUp(self):
         self.f, self.u = self.crear_func("F1")
         self.d, self.du = self.crear_func("D1", "Delegado")
-        CRUDMeta.crear_meta(Meta(funcionario=self.f, item=self.item, periodo=self.periodo,
-                                 valor_objetivo=Decimal("4"), unidad="compromisos", ponderador=Decimal("100")))
-        self.c = CRUDCompromiso.crear_compromiso(self.nuevo(self.f, item_medible=self.item), self.u)
+
+        # La configuración de metas requiere permisos administrativos.
+        self.admin_test = Usuario.objects.create_superuser(
+            username="admin_indicadores",
+            password=CLAVE,
+        )
+
+        CRUDMeta.crear_meta(
+            Meta(
+                funcionario=self.f,
+                item=self.item,
+                periodo=self.periodo,
+                valor_objetivo=Decimal("4"),
+                unidad="compromisos",
+                ponderador=Decimal("100"),
+            ),
+            actor=self.admin_test,
+        )
+
+        self.c = CRUDCompromiso.crear_compromiso(
+            self.nuevo(self.f, item_medible=self.item),
+            self.u,
+        )
 
     def avance(self):
-        return Indicador.objects.get(meta__funcionario=self.f).avance
+        return Indicador.objects.get(
+            meta__funcionario=self.f,
+        ).avance
 
     def test_realizar_aporta_una_vez_y_reabrir_lo_quita(self):
         self.assertEqual(self.avance(), Decimal("0.00"))
-        CRUDCompromiso.actualizar_estado(self.c, "Realizado", "Hecho", self.u)
+
+        CRUDCompromiso.actualizar_estado(
+            self.c,
+            "Realizado",
+            "Hecho",
+            self.u,
+        )
+
         self.assertEqual(self.avance(), Decimal("1.00"))
-        CRUDCompromiso.actualizar_estado(self.c, "En proceso", "Reabierto", self.du)
+
+        CRUDCompromiso.actualizar_estado(
+            self.c,
+            "En proceso",
+            "Reabierto",
+            self.du,
+        )
+
         self.assertEqual(self.avance(), Decimal("0.00"))
 
     def test_sin_item_no_aporta(self):
-        sin_item = CRUDCompromiso.crear_compromiso(self.nuevo(self.f), self.u)
-        CRUDCompromiso.actualizar_estado(sin_item, "Realizado", "", self.u)
+        sin_item = CRUDCompromiso.crear_compromiso(
+            self.nuevo(self.f),
+            self.u,
+        )
+
+        CRUDCompromiso.actualizar_estado(
+            sin_item,
+            "Realizado",
+            "",
+            self.u,
+        )
+
         self.assertEqual(self.avance(), Decimal("0.00"))
 
     def test_periodo_cerrado_con_item_bloquea_el_cierre(self):
         CRUDPeriodo.cerrar_periodo(self.periodo)
-        with self.assertRaises(ReglaNegocioError):
-            CRUDCompromiso.actualizar_estado(self.c, "Realizado", "", self.u)
-        CRUDCompromiso.actualizar_estado(self.c, "En proceso", "", self.u)       # otros estados sí
 
+        with self.assertRaises(ReglaNegocioError):
+            CRUDCompromiso.actualizar_estado(
+                self.c,
+                "Realizado",
+                "",
+                self.u,
+            )
+
+        CRUDCompromiso.actualizar_estado(
+            self.c,
+            "En proceso",
+            "",
+            self.u,
+        )
 
 class ReasignarPlazosResumenTests(BaseTestCase):
     def setUp(self):

@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase
-from .models import Compromiso
-from .solicitudes_services import normalizar_rut, rut_valido
 
+from agenda.models import Compromiso
+from agenda.solicitudes_services import normalizar_rut, rut_valido
 
 class RutChileTests(SimpleTestCase):
     def test_normaliza_rut_con_puntos(self):
