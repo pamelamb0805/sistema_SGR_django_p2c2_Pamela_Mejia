@@ -363,6 +363,7 @@ def puede_gestionar_solicitud(user, solicitud):
 
     return False
 
+
 def asignar_item_medible_solicitud(
     solicitud,
     compromiso_id,
@@ -373,12 +374,25 @@ def asignar_item_medible_solicitud(
     from measurement.models import Meta, Periodo
     from measurement.services import CalculoIndicadores
 
+    if not getattr(actor, "is_authenticated", False):
+        raise ValueError(
+            "Debe iniciar sesión para realizar esta operación."
+        )
+
+    # ROOT puede gestionar la solicitud sin tener un funcionario asociado.
+    es_superusuario = getattr(actor, "is_superuser", False)
+
     funcionario_actor = get_funcionario(actor)
 
-    if funcionario_actor is None:
-        raise ValueError(
-            "No se pudo identificar al funcionario."
-        )
+    if not es_superusuario:
+        if (
+            funcionario_actor is None
+            or not funcionario_actor.activo
+        ):
+            raise ValueError(
+                "No se pudo identificar un funcionario activo "
+                "para realizar esta operación."
+            )
 
     if not puede_gestionar_solicitud(actor, solicitud):
         raise ValueError(
@@ -498,18 +512,24 @@ def asignar_item_medible_solicitud(
             else "Sin ítem medible"
         )
 
+        # Se conserva la identidad real del actor.
+        # Para ROOT, funcionario queda NULL y usuario_actor identifica
+        # la cuenta que ejecutó la operación.
         HistorialTransiciones.objects.create(
             compromiso=compromiso,
             funcionario=funcionario_actor,
+            usuario_actor=actor,
             estado_anterior=compromiso.estado,
             estado_nuevo=compromiso.estado,
             observacion=(
                 "Actualización del ítem medible del compromiso. "
                 f"Anterior: {nombre_anterior}. "
-                f"Nuevo: {nombre_nuevo}."
+                f"Nuevo: {nombre_nuevo}. "
+                f"Ejecutado por: {actor.get_username()}."
             ),
         )
 
+        # Recalcular el ítem anterior si existía.
         if item_anterior:
             CalculoIndicadores.recalcular_para(
                 funcionario_id,
@@ -517,6 +537,7 @@ def asignar_item_medible_solicitud(
                 periodo_id,
             )
 
+        # Recalcular el nuevo ítem.
         if item_nuevo:
             CalculoIndicadores.recalcular_para(
                 funcionario_id,

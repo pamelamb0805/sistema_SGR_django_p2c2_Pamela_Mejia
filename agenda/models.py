@@ -463,16 +463,49 @@ class Compromiso(models.Model):
         return self.PLAZO_VIGENTE
 
 
+
 class HistorialTransiciones(models.Model):
     id_cambio = models.AutoField(primary_key=True)
-    estado_anterior = models.CharField(max_length=12, blank=True)    # vacío al registrar el compromiso
-    estado_nuevo = models.CharField(max_length=12)
-    fecha = models.DateTimeField(default=timezone.now, editable=False)
+
+    estado_anterior = models.CharField(
+        max_length=12,
+        blank=True,
+    )
+
+    estado_nuevo = models.CharField(
+        max_length=12,
+    )
+
+    fecha = models.DateTimeField(
+        default=timezone.now,
+        editable=False,
+    )
+
     observacion = models.TextField(blank=True)
-    compromiso = models.ForeignKey(Compromiso, on_delete=models.PROTECT, db_column="id_compromiso",
-                                   related_name="historial")
-    funcionario = models.ForeignKey(Funcionario, on_delete=models.PROTECT, db_column="id_funcionario",
-                                    related_name="transiciones")      # autor del cambio
+
+    compromiso = models.ForeignKey(
+        Compromiso,
+        on_delete=models.PROTECT,
+        db_column="id_compromiso",
+        related_name="historial",
+    )
+
+    funcionario = models.ForeignKey(
+        Funcionario,
+        on_delete=models.PROTECT,
+        db_column="id_funcionario",
+        related_name="transiciones",
+        null=True,
+        blank=True,
+    )
+
+    usuario_actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="transiciones_agenda",
+        null=True,
+        blank=True,
+    )
 
     class Meta:
         db_table = "historial_transiciones"
@@ -481,12 +514,20 @@ class HistorialTransiciones(models.Model):
         verbose_name_plural = "historial de transiciones"
 
     def __str__(self):
-        return f"{self.compromiso_id}: {self.estado_anterior or '—'} → {self.estado_nuevo}"
+        return (
+            f"{self.compromiso_id}: "
+            f"{self.estado_anterior or '—'} "
+            f"→ {self.estado_nuevo}"
+        )
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
-            raise ValidationError("El historial no puede modificarse.")
+            raise ValidationError(
+                "El historial no puede modificarse."
+            )
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        raise ValidationError("El historial no puede eliminarse.")
+        raise ValidationError(
+            "El historial no puede eliminarse."
+        )
