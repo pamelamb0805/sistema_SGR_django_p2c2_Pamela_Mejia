@@ -250,7 +250,7 @@ class IndicadorTests(BaseTestCase):
         )
 
         self.assertEqual(self.avance(), Decimal("0.00"))
-
+#test
     def test_periodo_cerrado_con_item_bloquea_el_cierre(self):
         CRUDPeriodo.cerrar_periodo(self.periodo)
 
