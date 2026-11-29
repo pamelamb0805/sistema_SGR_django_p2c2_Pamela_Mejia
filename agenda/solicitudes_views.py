@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 from openpyxl import Workbook
 
 from .models import (
+    Compromiso,
     SolicitudVecinal,
     HistorialTransiciones,
 )
@@ -30,8 +31,12 @@ from .solicitudes_services import (
     solicitudes_visibles,
     tutor_registrado,
     puede_gestionar_solicitud,
+    asignar_item_medible_solicitud,
 )
+from django.db import transaction
 
+from organizations.models import ItemMedible
+from measurement.models import Meta
 
 def _limitar_publico(request, accion, limite=12):
     ip = request.META.get("REMOTE_ADDR", "desconocida")
@@ -426,6 +431,45 @@ def detalle_solicitud(request, pk):
         solicitud,
     )
 
+    compromisos = list(
+        solicitud.compromisos.select_related(
+            "funcionario",
+            "funcionario__cargo",
+            "delegacion",
+            "item_medible",
+            "periodo",
+        ).order_by(
+            "fecha_comprometida",
+            "id_compromiso",
+        )
+    )
+
+    for compromiso in compromisos:
+        compromiso.items_medibles = ItemMedible.objects.none()
+
+        if (
+            compromiso.periodo_id
+            and compromiso.funcionario_id
+            and compromiso.estado != Compromiso.ESTADO_REALIZADO
+            and compromiso.periodo.abierto
+        ):
+            items_con_meta = Meta.objects.filter(
+                funcionario_id=compromiso.funcionario_id,
+                periodo_id=compromiso.periodo_id,
+                cargo_id=compromiso.funcionario.cargo_id,
+            ).values("item_id")
+
+            compromiso.items_medibles = (
+                ItemMedible.objects.filter(
+                    pk__in=items_con_meta,
+                    cargo_id=compromiso.funcionario.cargo_id,
+                    vigencia=True,
+                    contabiliza_compromisos=True,
+                )
+                .order_by("nombre_item")
+                .distinct()
+            )
+
     return render(
         request,
         "solicitudes/detalle.html",
@@ -434,15 +478,9 @@ def detalle_solicitud(request, pk):
             "historial": historial,
             "puede_gestionar": puede_gestionar,
             "estados": SolicitudVecinal.ESTADOS,
-            "compromisos": solicitud.compromisos.select_related(
-                "funcionario",
-                "delegacion",
-                "item_medible",
-                "periodo",
-            ).order_by("fecha_comprometida"),
+            "compromisos": compromisos,
         },
     )
-
 
 @login_required
 @require_POST
@@ -471,6 +509,54 @@ def actualizar_solicitud(request, pk):
             pk=pk,
         )
 
+    # Asignación del ítem medible al compromiso.
+    if request.POST.get("asignar_item") == "1":
+        compromiso_id = request.POST.get(
+            "compromiso_id",
+            "",
+        ).strip()
+
+        item_id = request.POST.get(
+            "item_medible_id",
+            "",
+        ).strip()
+
+        if not compromiso_id.isdigit():
+            messages.error(
+                request,
+                "El compromiso seleccionado no es válido.",
+            )
+            return redirect(
+                "solicitudes:detalle",
+                pk=pk,
+            )
+
+        try:
+            asignar_item_medible_solicitud(
+                solicitud=solicitud,
+                compromiso_id=int(compromiso_id),
+                item_id=item_id or None,
+                actor=request.user,
+            )
+
+            messages.success(
+                request,
+                "Ítem medible actualizado correctamente. "
+                "El indicador se recalculará con los compromisos "
+                "que cumplan las condiciones de medición.",
+            )
+
+        except ValueError as exc:
+            messages.error(
+                request,
+                str(exc),
+            )
+
+        return redirect(
+            "solicitudes:detalle",
+            pk=pk,
+        )
+
     estado = request.POST.get(
         "estado_solicitud",
         solicitud.estado_solicitud,
@@ -491,6 +577,7 @@ def actualizar_solicitud(request, pk):
     if fecha_txt:
         try:
             fecha = date.fromisoformat(fecha_txt)
+
         except ValueError:
             messages.error(
                 request,
@@ -512,20 +599,29 @@ def actualizar_solicitud(request, pk):
             )
 
     try:
-        if estado != solicitud.estado_solicitud:
-            solicitud = cambiar_estado(
+        with transaction.atomic():
+
+            # Primero se guarda la solución y la fecha.
+            # Así cambiar_estado puede validar la solución
+            # cuando el nuevo estado sea Concluido.
+            solicitud = actualizar_datos_solicitud(
                 solicitud,
-                estado,
+                solucion,
+                fecha,
                 request.user,
-                request.POST.get("observacion", ""),
             )
 
-        solicitud = actualizar_datos_solicitud(
-            solicitud,
-            solucion,
-            fecha,
-            request.user,
-        )
+            # Después se realiza la transición de estado.
+            if estado != solicitud.estado_solicitud:
+                solicitud = cambiar_estado(
+                    solicitud,
+                    estado,
+                    request.user,
+                    request.POST.get(
+                        "observacion",
+                        "",
+                    ),
+                )
 
         messages.success(
             request,
@@ -542,7 +638,6 @@ def actualizar_solicitud(request, pk):
         "solicitudes:detalle",
         pk=pk,
     )
-
 
 @login_required
 @require_POST

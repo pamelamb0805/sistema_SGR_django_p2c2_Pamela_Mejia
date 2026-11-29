@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}
@@ -187,7 +186,8 @@ Solicitud vecinal #{{ solicitud.pk }}
                 <th>Delegación</th>
                 <th>Fecha</th>
                 <th>Estado</th>
-                <th></th>
+                <th>Ítem medible</th>
+                <th>Agenda</th>
               </tr>
             </thead>
 
@@ -216,6 +216,76 @@ Solicitud vecinal #{{ solicitud.pk }}
                     </span>
                   </td>
 
+                  <td style="min-width: 240px;">
+
+                    {% if compromiso.estado != "Realizado" and puede_gestionar %}
+
+                      <form
+                        method="post"
+                        action="{% url 'solicitudes:actualizar' solicitud.pk %}"
+                      >
+                        {% csrf_token %}
+
+                        <input
+                          type="hidden"
+                          name="asignar_item"
+                          value="1"
+                        >
+
+                        <input
+                          type="hidden"
+                          name="compromiso_id"
+                          value="{{ compromiso.pk }}"
+                        >
+
+                        <select
+                          class="form-select form-select-sm mb-2"
+                          name="item_medible_id"
+                        >
+                          <option value="">
+                            Sin ítem medible
+                          </option>
+
+                          {% for item in compromiso.items_medibles %}
+                            <option
+                              value="{{ item.pk }}"
+                              {% if compromiso.item_medible_id == item.pk %}selected{% endif %}
+                            >
+                              {{ item.nombre_item }}
+                            </option>
+                          {% endfor %}
+                        </select>
+
+                        {% if compromiso.items_medibles %}
+                          <button
+                            class="btn btn-sm btn-outline-primary"
+                            type="submit"
+                          >
+                            Guardar ítem
+                          </button>
+                        {% else %}
+                          <small class="text-muted">
+                            No hay ítems contabilizables con meta
+                            para este responsable y período.
+                          </small>
+                        {% endif %}
+
+                      </form>
+
+                    {% else %}
+
+                      {% if compromiso.item_medible %}
+                        {{ compromiso.item_medible.nombre_item }}
+                      {% else %}
+                        <span class="text-muted">
+                          Sin ítem medible
+                        </span>
+                      {% endif %}
+
+                    {% endif %}
+
+                  </td>
+
                   <td>
                     <a
                       class="btn btn-sm btn-outline-primary"
@@ -229,7 +299,7 @@ Solicitud vecinal #{{ solicitud.pk }}
               {% empty %}
 
                 <tr>
-                  <td colspan="6" class="text-center text-muted py-3">
+                  <td colspan="7" class="text-center text-muted py-3">
                     Esta solicitud todavía no tiene compromisos asociados.
                   </td>
                 </tr>
@@ -241,6 +311,12 @@ Solicitud vecinal #{{ solicitud.pk }}
           </table>
 
         </div>
+
+        <p class="small text-muted mb-0">
+          Solo los compromisos en estado Realizado, vinculados a un ítem
+          que contabiliza compromisos y a una meta vigente del funcionario,
+          aportan al avance de su indicador.
+        </p>
 
       </div>
     </div>

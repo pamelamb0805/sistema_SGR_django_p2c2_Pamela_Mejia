@@ -363,6 +363,168 @@ def puede_gestionar_solicitud(user, solicitud):
 
     return False
 
+def asignar_item_medible_solicitud(
+    solicitud,
+    compromiso_id,
+    item_id,
+    actor,
+):
+    from organizations.models import ItemMedible
+    from measurement.models import Meta, Periodo
+    from measurement.services import CalculoIndicadores
+
+    funcionario_actor = get_funcionario(actor)
+
+    if funcionario_actor is None:
+        raise ValueError(
+            "No se pudo identificar al funcionario."
+        )
+
+    if not puede_gestionar_solicitud(actor, solicitud):
+        raise ValueError(
+            "No tiene permiso para gestionar esta solicitud."
+        )
+
+    with transaction.atomic():
+        compromiso = (
+            Compromiso.objects
+            .select_for_update()
+            .select_related(
+                "funcionario",
+                "delegacion",
+                "periodo",
+                "item_medible",
+            )
+            .filter(
+                pk=compromiso_id,
+                solicitud_vecinal=solicitud,
+            )
+            .first()
+        )
+
+        if compromiso is None:
+            raise ValueError(
+                "El compromiso no pertenece a esta solicitud."
+            )
+
+        if compromiso.estado == Compromiso.ESTADO_REALIZADO:
+            raise ValueError(
+                "No se puede cambiar el ítem de un compromiso "
+                "ya realizado. Debe reabrirlo primero mediante "
+                "el procedimiento autorizado."
+            )
+
+        if compromiso.periodo_id is None:
+            periodo = Periodo.objects.para_fecha(
+                compromiso.fecha_comprometida
+            )
+
+            if periodo is None:
+                raise ValueError(
+                    "No existe un período para la fecha del compromiso."
+                )
+
+            compromiso.periodo = periodo
+
+        if not compromiso.periodo.abierto:
+            raise ValueError(
+                "No se puede asignar un ítem a un compromiso "
+                "de un período cerrado."
+            )
+
+        item_anterior = compromiso.item_medible
+        periodo_id = compromiso.periodo_id
+        funcionario_id = compromiso.funcionario_id
+
+        item_nuevo = None
+
+        if item_id:
+            item_nuevo = (
+                ItemMedible.objects
+                .filter(
+                    pk=item_id,
+                    vigencia=True,
+                    contabiliza_compromisos=True,
+                    cargo_id=compromiso.funcionario.cargo_id,
+                )
+                .first()
+            )
+
+            if item_nuevo is None:
+                raise ValueError(
+                    "El ítem seleccionado no está vigente, "
+                    "no contabiliza compromisos o no corresponde "
+                    "al cargo del responsable."
+                )
+
+            tiene_meta = Meta.objects.filter(
+                funcionario_id=funcionario_id,
+                item_id=item_nuevo.pk,
+                periodo_id=periodo_id,
+                cargo_id=compromiso.funcionario.cargo_id,
+            ).exists()
+
+            if not tiene_meta:
+                raise ValueError(
+                    "El funcionario no tiene una meta asociada "
+                    "a ese ítem en el período del compromiso."
+                )
+
+        if (
+            item_anterior
+            and item_nuevo
+            and item_anterior.pk == item_nuevo.pk
+        ):
+            return compromiso
+
+        compromiso.item_medible = item_nuevo
+
+        compromiso.save(
+            update_fields=[
+                "item_medible",
+                "periodo",
+            ]
+        )
+
+        nombre_anterior = (
+            item_anterior.nombre_item
+            if item_anterior
+            else "Sin ítem medible"
+        )
+
+        nombre_nuevo = (
+            item_nuevo.nombre_item
+            if item_nuevo
+            else "Sin ítem medible"
+        )
+
+        HistorialTransiciones.objects.create(
+            compromiso=compromiso,
+            funcionario=funcionario_actor,
+            estado_anterior=compromiso.estado,
+            estado_nuevo=compromiso.estado,
+            observacion=(
+                "Actualización del ítem medible del compromiso. "
+                f"Anterior: {nombre_anterior}. "
+                f"Nuevo: {nombre_nuevo}."
+            ),
+        )
+
+        if item_anterior:
+            CalculoIndicadores.recalcular_para(
+                funcionario_id,
+                item_anterior.pk,
+                periodo_id,
+            )
+
+        if item_nuevo:
+            CalculoIndicadores.recalcular_para(
+                funcionario_id,
+                item_nuevo.pk,
+                periodo_id,
+            )
+
+        return compromiso
 
 def cambiar_estado(
     solicitud,
@@ -482,6 +644,9 @@ def actualizar_datos_solicitud(
     fecha_propuesta,
     actor,
 ):
+    from measurement.models import Meta, Periodo
+    from measurement.services import CalculoIndicadores
+
     funcionario = get_funcionario(actor)
 
     if funcionario is None:
@@ -496,7 +661,10 @@ def actualizar_datos_solicitud(
             .get(pk=solicitud.pk)
         )
 
-        if solicitud.estado_solicitud == SolicitudVecinal.ESTADO_CONCLUIDO:
+        if (
+            solicitud.estado_solicitud
+            == SolicitudVecinal.ESTADO_CONCLUIDO
+        ):
             raise ValueError(
                 "La solicitud concluida no admite modificaciones."
             )
@@ -504,30 +672,106 @@ def actualizar_datos_solicitud(
         solucion_anterior = solicitud.solucion
         fecha_anterior = solicitud.fecha_propuesta_solucion
 
+        compromisos = list(
+            solicitud.compromisos.select_for_update().select_related(
+                "periodo",
+                "item_medible",
+                "funcionario",
+            )
+        )
+
+        fecha_cambiada = (
+            fecha_propuesta != fecha_anterior
+        )
+
+        periodos_afectados = set()
+
+        if fecha_cambiada:
+            for compromiso in compromisos:
+                if compromiso.estado == Compromiso.ESTADO_REALIZADO:
+                    raise ValueError(
+                        "No se puede cambiar la fecha de una solicitud "
+                        "que tiene compromisos realizados. Primero debe "
+                        "revisarse mediante el procedimiento autorizado."
+                    )
+
+                nueva_fecha = (
+                    fecha_propuesta
+                    or timezone.localdate()
+                )
+
+                nuevo_periodo = Periodo.objects.para_fecha(
+                    nueva_fecha
+                )
+
+                if nuevo_periodo is None:
+                    raise ValueError(
+                        "No existe un período configurado para "
+                        "la nueva fecha del compromiso."
+                    )
+
+                if not nuevo_periodo.abierto:
+                    raise ValueError(
+                        "La nueva fecha corresponde a un período cerrado."
+                    )
+
+                if compromiso.item_medible_id:
+                    meta_valida = Meta.objects.filter(
+                        funcionario_id=compromiso.funcionario_id,
+                        item_id=compromiso.item_medible_id,
+                        periodo_id=nuevo_periodo.pk,
+                        cargo_id=compromiso.funcionario.cargo_id,
+                    ).exists()
+
+                    if not meta_valida:
+                        raise ValueError(
+                            "El responsable no tiene una meta para el "
+                            "ítem medible asignado en el nuevo período. "
+                            "Actualice primero la asignación del ítem."
+                        )
+
+                if compromiso.periodo_id:
+                    periodos_afectados.add((
+                        compromiso.funcionario_id,
+                        compromiso.item_medible_id,
+                        compromiso.periodo_id,
+                    ))
+
+                compromiso.fecha_comprometida = nueva_fecha
+                compromiso.periodo = nuevo_periodo
+
+                compromiso.save(
+                    update_fields=[
+                        "fecha_comprometida",
+                        "periodo",
+                    ]
+                )
+
+                if compromiso.item_medible_id:
+                    periodos_afectados.add((
+                        compromiso.funcionario_id,
+                        compromiso.item_medible_id,
+                        nuevo_periodo.pk,
+                    ))
+
         solicitud.solucion = (solucion or "").strip()
         solicitud.fecha_propuesta_solucion = fecha_propuesta
 
-        solicitud.save(update_fields=[
-            "solucion",
-            "fecha_propuesta_solucion",
-        ])
+        solicitud.save(
+            update_fields=[
+                "solucion",
+                "fecha_propuesta_solucion",
+            ]
+        )
 
-        if fecha_propuesta != fecha_anterior:
-            from measurement.models import Periodo
-
-            for compromiso in solicitud.compromisos.select_related(
-                "periodo"
-            ):
-                compromiso.fecha_comprometida = (
-                    fecha_propuesta or timezone.localdate()
+        # Recalcular los indicadores de los períodos afectados.
+        for funcionario_id, item_id, periodo_id in periodos_afectados:
+            if item_id and periodo_id:
+                CalculoIndicadores.recalcular_para(
+                    funcionario_id,
+                    item_id,
+                    periodo_id,
                 )
-                compromiso.periodo = Periodo.objects.para_fecha(
-                    compromiso.fecha_comprometida
-                )
-                compromiso.save(update_fields=[
-                    "fecha_comprometida",
-                    "periodo",
-                ])
 
         if (
             solucion_anterior != solicitud.solucion
@@ -535,10 +779,14 @@ def actualizar_datos_solicitud(
         ):
             detalle = (
                 "Se actualizaron los datos de la solicitud. "
-                f"Solución anterior: {solucion_anterior or 'Sin asignar'}. "
-                f"Nueva solución: {solicitud.solucion or 'Sin asignar'}. "
-                f"Fecha anterior: {fecha_anterior or 'Sin definir'}. "
-                f"Nueva fecha: {fecha_propuesta or 'Sin definir'}."
+                f"Solución anterior: "
+                f"{solucion_anterior or 'Sin asignar'}. "
+                f"Nueva solución: "
+                f"{solicitud.solucion or 'Sin asignar'}. "
+                f"Fecha anterior: "
+                f"{fecha_anterior or 'Sin definir'}. "
+                f"Nueva fecha: "
+                f"{fecha_propuesta or 'Sin definir'}."
             )
 
             agregar_evento(
@@ -548,7 +796,6 @@ def actualizar_datos_solicitud(
             )
 
     return solicitud
-
 
 def agregar_evento(solicitud, actor, observacion):
     funcionario = get_funcionario(actor)
