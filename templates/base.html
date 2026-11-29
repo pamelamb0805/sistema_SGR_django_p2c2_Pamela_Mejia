@@ -430,6 +430,18 @@
                         </a>
                     </li>
 
+
+                    <!-- INGRESAR SOLICITUD VECINAL -->
+                    <li class="nav-item">
+                        <a class="nav-link {% if name == 'solicitud_publica' %}active{% endif %}"
+                        href="{% url 'solicitudes:publica' %}">
+                            <i class="bi bi-megaphone-fill"></i>
+                            Ingresar solicitud vecinal
+                        </a>
+                    </li>
+                    
+                    
+
                     {% if sgr_funcionario %}
                     <li class="nav-item">
                         <a class="nav-link {% if name == 'mi_desempeno' %}active{% endif %}"

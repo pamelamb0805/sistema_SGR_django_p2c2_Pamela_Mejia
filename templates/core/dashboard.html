@@ -547,7 +547,10 @@
 
     <!-- ACCESOS SECUNDARIOS -->
     <div class="sgr-quick-access">
-
+        <a href="{% url 'solicitudes:publica' %}" class="sgr-quick-link">
+            <i class="bi bi-megaphone-fill"></i>
+            Ingresar solicitud vecinal
+        </a>
         {% if sgr_funcionario %}
         <a href="{% url 'measurement:mi_desempeno' %}"
            class="sgr-quick-link">
