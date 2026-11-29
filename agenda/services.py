@@ -141,6 +141,61 @@ def _periodo_cerrado_con_item(compromiso):
     return False
 
 
+def _validar_item_solicitud_para_realizar(compromiso):
+    """
+    RF-020:
+    Una solicitud vecinal solo puede cerrarse como realizada
+    si su compromiso está asociado a un ítem que contabiliza
+    compromisos y existe una meta para el funcionario y período.
+
+    Evita concluir solicitudes que nunca podrían reflejarse
+    en los indicadores individuales y de delegación.
+    """
+    if not compromiso.solicitud_vecinal_id:
+        return
+
+    if not compromiso.item_medible_id:
+        raise ReglaNegocioError(
+            "No se puede marcar como Realizada esta solicitud vecinal. "
+            "Primero debe asignar un ítem medible desde el detalle "
+            "de la solicitud."
+        )
+
+    item = compromiso.item_medible
+
+    if not item.contabiliza_compromisos:
+        raise ReglaNegocioError(
+            "El ítem medible seleccionado no contabiliza compromisos. "
+            "Seleccione un ítem configurado para aportar al avance."
+        )
+
+    if item.cargo_id != compromiso.funcionario.cargo_id:
+        raise ReglaNegocioError(
+            "El ítem medible no corresponde al cargo del funcionario responsable."
+        )
+
+    if not compromiso.periodo_id:
+        raise ReglaNegocioError(
+            "El compromiso no tiene un período de medición asociado."
+        )
+
+    from measurement.models import Meta
+
+    existe_meta = Meta.objects.filter(
+        funcionario_id=compromiso.funcionario_id,
+        item_id=compromiso.item_medible_id,
+        periodo_id=compromiso.periodo_id,
+        cargo_id=compromiso.funcionario.cargo_id,
+    ).exists()
+
+    if not existe_meta:
+        raise ReglaNegocioError(
+            "El funcionario no tiene una meta configurada para este ítem "
+            "en el período del compromiso. Configure la meta antes "
+            "de cerrar la solicitud."
+        )
+
+
 def _recalcular(compromiso):
     if compromiso.item_medible_id and compromiso.periodo_id:
         CalculoIndicadores.recalcular_para(compromiso.funcionario_id, compromiso.item_medible_id,
@@ -287,6 +342,7 @@ class CRUDCompromiso:
 
         return compromiso
     
+
     @staticmethod
     def actualizar_estado(
         compromiso,
@@ -298,9 +354,16 @@ class CRUDCompromiso:
         """
         Actualiza el estado del compromiso.
 
-        Si pertenece a una solicitud vecinal, sincroniza el estado
-        de la solicitud, salvo que el cambio provenga del servicio
-        de gestión de solicitudes.
+        RF-018:
+        Registra cada transición con autor, fecha y observación.
+
+        RF-020:
+        Al entrar en Realizado, recalcula el indicador una sola vez.
+        Al reabrir, recalcula y descuenta el aporte del compromiso.
+
+        Solicitudes vecinales:
+        No permite concluir una solicitud sin ítem medible y meta
+        configurados para su responsable y período.
         """
         _exigir_permiso(
             actor,
@@ -317,8 +380,17 @@ class CRUDCompromiso:
             )
 
         with transaction.atomic():
-            c = Compromiso.objects.select_for_update().get(
-                pk=compromiso.pk
+            c = (
+                Compromiso.objects
+                .select_for_update()
+                .select_related(
+                    "funcionario",
+                    "funcionario__cargo",
+                    "delegacion",
+                    "item_medible",
+                    "periodo",
+                )
+                .get(pk=compromiso.pk)
             )
 
             if not puede_gestionar(actor, c):
@@ -363,6 +435,8 @@ class CRUDCompromiso:
                         "Indique el motivo de la reapertura."
                     )
 
+            # Si el compromiso no tiene período, se intenta asignar
+            # el correspondiente a su fecha comprometida.
             if (
                 nuevo_estado == Compromiso.ESTADO_REALIZADO
                 and c.periodo_id is None
@@ -371,6 +445,12 @@ class CRUDCompromiso:
                     c.fecha_comprometida
                 )
 
+            # Una solicitud vecinal no puede concluir sin una
+            # configuración que permita medir su cumplimiento.
+            if nuevo_estado == Compromiso.ESTADO_REALIZADO:
+                _validar_item_solicitud_para_realizar(c)
+
+            # Entrar o salir de Realizado modifica los resultados.
             toca_resultados = (
                 Compromiso.ESTADO_REALIZADO in (
                     anterior,
@@ -397,6 +477,7 @@ class CRUDCompromiso:
                 ]
             )
 
+            # Historial inalterable de la transición.
             CRUDHistorialTransiciones.registrar_cambio_estado(
                 c,
                 anterior,
@@ -405,6 +486,7 @@ class CRUDCompromiso:
                 autor,
             )
 
+            # Auditoría del cambio.
             auditar(
                 actor,
                 "CAMBIO_ESTADO_COMPROMISO",
@@ -420,9 +502,13 @@ class CRUDCompromiso:
                 ),
             )
 
+            # Recalcular al realizar o reabrir.
+            # El cálculo cuenta registros existentes, no incrementos
+            # acumulativos, por lo que no duplica el avance.
             if toca_resultados:
                 _recalcular(c)
 
+            # Mantener sincronizado el estado de la solicitud vecinal.
             if sincronizar_solicitud and c.solicitud_vecinal_id:
                 from .models import SolicitudVecinal
 
@@ -476,6 +562,7 @@ class CRUDCompromiso:
             )
 
         return c
+
 
     @staticmethod
     def reasignar_responsable(
