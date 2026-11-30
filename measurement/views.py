@@ -1065,12 +1065,14 @@ def mi_desempeno(request):
                   _contexto_panel(request, funcionario, "personal", "Mi desempeño"))
 
 
-@permiso_requerido("indicadores.ver")
+
+@rol_requerido(*ROLES_SUPERVISION)
 def desempeno_funcionario(request, pk):
     """
-    Panel de un funcionario para supervisión,
+    Panel de desempeño de un funcionario para supervisión,
     respetando el ámbito de delegación autorizado.
     """
+
     qs = filtrar_por_ambito(
         Funcionario.objects.select_related(
             "cargo",
@@ -1080,7 +1082,10 @@ def desempeno_funcionario(request, pk):
         "delegacion_id",
     )
 
-    funcionario = get_object_or_404(qs, pk=pk)
+    funcionario = get_object_or_404(
+        qs,
+        pk=pk,
+    )
 
     return render(
         request,
@@ -1092,6 +1097,7 @@ def desempeno_funcionario(request, pk):
             f"Desempeño: {funcionario.nombre}",
         ),
     )
+
 
 @rol_requerido(*ROLES_SUPERVISION)
 def semaforo(request):

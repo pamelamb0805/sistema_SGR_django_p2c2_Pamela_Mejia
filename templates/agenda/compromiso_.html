@@ -489,8 +489,24 @@
     <!-- CUMPLIMIENTO POR RESPONSABLE -->
 
     <div class="card shadow-sm mb-3">
-        <div class="card-header">
-            Cumplimiento por responsable
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <strong>Cumplimiento por responsable</strong>
+                <small class="text-body-secondary d-block">
+                    {{ resumen.filas|length }} responsables
+                </small>
+            </div>
+
+            {% if resumen.filas|length > 5 %}
+                <button class="btn btn-sm btn-outline-primary"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#responsablesRestantes"
+                        aria-expanded="false"
+                        aria-controls="responsablesRestantes">
+                    Ver todos
+                </button>
+            {% endif %}
         </div>
 
         <div class="table-responsive">
@@ -510,7 +526,7 @@
                 </thead>
 
                 <tbody>
-                    {% for fila in resumen.filas %}
+                    {% for fila in resumen.filas|slice:":5" %}
                         <tr>
                             <td>{{ fila.nombre }}</td>
 
@@ -537,7 +553,7 @@
                 {% if resumen.filas %}
                     <tfoot class="table-light fw-bold">
                         <tr>
-                            <td>Total</td>
+                            <td>Total general</td>
 
                             {% for estado in resumen.estados %}
                                 <td>
@@ -553,6 +569,50 @@
                 {% endif %}
             </table>
         </div>
+
+        {% if resumen.filas|length > 5 %}
+            <div class="collapse" id="responsablesRestantes">
+                <div class="card-body border-top">
+                    <h3 class="h6">Responsables restantes</h3>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Responsable</th>
+
+                                    {% for estado in resumen.estados %}
+                                        <th>{{ estado }}</th>
+                                    {% endfor %}
+
+                                    <th>Total</th>
+                                    <th>% realizado</th>
+                                    <th>% pendiente</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {% for fila in resumen.filas|slice:"5:" %}
+                                    <tr>
+                                        <td>{{ fila.nombre }}</td>
+
+                                        {% for estado in resumen.estados %}
+                                            <td>
+                                                {{ fila.por_estado|get_item:estado|default:0 }}
+                                            </td>
+                                        {% endfor %}
+
+                                        <td>{{ fila.total }}</td>
+                                        <td>{{ fila.pct_realizado }}%</td>
+                                        <td>{{ fila.pct_pendiente }}%</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
     </div>
 
     <!-- LISTADO DE COMPROMISOS -->
@@ -633,111 +693,256 @@
         {% include "partials/_pagination.html" %}
     </div>
 
-    <!-- CONTROL DE PLAZOS -->
+    <!-- CONTROL DE PLAZOS: CONTRAÍDO INICIALMENTE -->
 
-    <div class="card shadow-sm">
+    <div class="card shadow-sm mb-3">
         <div class="card-header">
-            Control de plazos
+            <button class="btn btn-link text-decoration-none text-body fw-semibold p-0 w-100 text-start d-flex justify-content-between align-items-center"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#contenidoControlPlazos"
+                    aria-expanded="false"
+                    aria-controls="contenidoControlPlazos">
+                <span>
+                    <i class="bi bi-clock-history me-2"></i>
+                    Control de plazos
+                </span>
+                <i class="bi bi-chevron-down"></i>
+            </button>
         </div>
 
-        <div class="card-body">
+        <div class="collapse" id="contenidoControlPlazos">
+            <div class="card-body">
 
-            <h2 class="h6 text-danger">
-                Compromisos vencidos
-            </h2>
+                <!-- VENCIDOS -->
 
-            <ul class="list-group mb-4">
-                {% for c in plazos.vencidos %}
-                    <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
-                        <span>
-                            <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
-                            · {{ c.funcionario.nombre }}
-
-                            <small class="d-block">
-                                Fecha comprometida:
-                                {{ c.fecha_comprometida|date:"d/m/Y" }}
-                            </small>
-
-                            <small class="d-block">
-                                Estado: {{ c.estado }}
-                            </small>
+                <section class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <h2 class="h6 text-danger mb-0">
+                            Compromisos vencidos
+                        </h2>
+                        <span class="badge text-bg-danger">
+                            {{ plazos.vencidos.count }}
                         </span>
+                    </div>
 
-                        <a class="btn btn-sm btn-outline-danger"
-                           href="{% url 'agenda:compromiso_detail' c.pk %}">
-                            Ver
-                        </a>
-                    </li>
-                {% empty %}
-                    <li class="list-group-item text-body-secondary">
-                        No hay compromisos vencidos.
-                    </li>
-                {% endfor %}
-            </ul>
+                    <ul class="list-group">
+                        {% for c in plazos.vencidos|slice:":5" %}
+                            <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
+                                <span>
+                                    <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                    · {{ c.funcionario.nombre }}
 
-            <h2 class="h6 text-warning">
-                Compromisos por vencer
-            </h2>
+                                    <small class="d-block">
+                                        Fecha comprometida:
+                                        {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                    </small>
 
-            <ul class="list-group mb-4">
-                {% for c in plazos.por_vencer %}
-                    <li class="list-group-item list-group-item-warning d-flex justify-content-between align-items-center gap-2">
-                        <span>
-                            <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
-                            · {{ c.funcionario.nombre }}
+                                    <small class="d-block">
+                                        Estado: {{ c.estado }}
+                                    </small>
+                                </span>
 
-                            <small class="d-block">
-                                Fecha comprometida:
-                                {{ c.fecha_comprometida|date:"d/m/Y" }}
-                            </small>
+                                <a class="btn btn-sm btn-outline-danger"
+                                   href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                    Ver
+                                </a>
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item text-body-secondary">
+                                No hay compromisos vencidos.
+                            </li>
+                        {% endfor %}
+                    </ul>
+
+                    {% if plazos.vencidos.count > 5 %}
+                        <button class="btn btn-sm btn-outline-danger mt-2"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#vencidosRestantes">
+                            Ver los restantes ({{ plazos.vencidos.count|add:"-5" }})
+                        </button>
+
+                        <div class="collapse mt-2" id="vencidosRestantes">
+                            <ul class="list-group">
+                                {% for c in plazos.vencidos|slice:"5:" %}
+                                    <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
+                                        <span>
+                                            <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                            · {{ c.funcionario.nombre }}
+
+                                            <small class="d-block">
+                                                Fecha comprometida:
+                                                {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                            </small>
+
+                                            <small class="d-block">
+                                                Estado: {{ c.estado }}
+                                            </small>
+                                        </span>
+
+                                        <a class="btn btn-sm btn-outline-danger"
+                                           href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                            Ver
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                </section>
+
+                <!-- POR VENCER -->
+
+                <section class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <h2 class="h6 text-warning mb-0">
+                            Compromisos por vencer
+                        </h2>
+                        <span class="badge text-bg-warning">
+                            {{ plazos.por_vencer.count }}
                         </span>
+                    </div>
 
-                        <a class="btn btn-sm btn-outline-warning"
-                           href="{% url 'agenda:compromiso_detail' c.pk %}">
-                            Ver
-                        </a>
-                    </li>
-                {% empty %}
-                    <li class="list-group-item text-body-secondary">
-                        No hay compromisos próximos a vencer.
-                    </li>
-                {% endfor %}
-            </ul>
+                    <ul class="list-group">
+                        {% for c in plazos.por_vencer|slice:":5" %}
+                            <li class="list-group-item list-group-item-warning d-flex justify-content-between align-items-center gap-2">
+                                <span>
+                                    <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                    · {{ c.funcionario.nombre }}
 
-            <h2 class="h6 text-danger">
-                Compromisos realizados fuera de plazo
-            </h2>
+                                    <small class="d-block">
+                                        Fecha comprometida:
+                                        {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                    </small>
+                                </span>
 
-            <ul class="list-group">
-                {% for c in plazos.realizados_fuera_de_plazo %}
-                    <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
-                        <span>
-                            <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
-                            · {{ c.funcionario.nombre }}
+                                <a class="btn btn-sm btn-outline-warning"
+                                   href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                    Ver
+                                </a>
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item text-body-secondary">
+                                No hay compromisos próximos a vencer.
+                            </li>
+                        {% endfor %}
+                    </ul>
 
-                            <small class="d-block">
-                                Fecha comprometida:
-                                {{ c.fecha_comprometida|date:"d/m/Y" }}
-                            </small>
+                    {% if plazos.por_vencer.count > 5 %}
+                        <button class="btn btn-sm btn-outline-warning mt-2"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#porVencerRestantes">
+                            Ver los restantes ({{ plazos.por_vencer.count|add:"-5" }})
+                        </button>
 
-                            <small class="d-block">
-                                Fecha de cierre:
-                                {{ c.fecha_cierre|date:"d/m/Y"|default:"No disponible" }}
-                            </small>
+                        <div class="collapse mt-2" id="porVencerRestantes">
+                            <ul class="list-group">
+                                {% for c in plazos.por_vencer|slice:"5:" %}
+                                    <li class="list-group-item list-group-item-warning d-flex justify-content-between align-items-center gap-2">
+                                        <span>
+                                            <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                            · {{ c.funcionario.nombre }}
+
+                                            <small class="d-block">
+                                                Fecha comprometida:
+                                                {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                            </small>
+                                        </span>
+
+                                        <a class="btn btn-sm btn-outline-warning"
+                                           href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                            Ver
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                </section>
+
+                <!-- REALIZADOS FUERA DE PLAZO -->
+
+                <section>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <h2 class="h6 text-danger mb-0">
+                            Compromisos realizados fuera de plazo
+                        </h2>
+                        <span class="badge text-bg-danger">
+                            {{ plazos.realizados_fuera_de_plazo|length }}
                         </span>
+                    </div>
 
-                        <a class="btn btn-sm btn-outline-danger"
-                           href="{% url 'agenda:compromiso_detail' c.pk %}">
-                            Ver
-                        </a>
-                    </li>
-                {% empty %}
-                    <li class="list-group-item text-body-secondary">
-                        No hay compromisos realizados fuera de plazo.
-                    </li>
-                {% endfor %}
-            </ul>
+                    <ul class="list-group">
+                        {% for c in plazos.realizados_fuera_de_plazo|slice:":5" %}
+                            <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
+                                <span>
+                                    <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                    · {{ c.funcionario.nombre }}
 
+                                    <small class="d-block">
+                                        Fecha comprometida:
+                                        {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                    </small>
+
+                                    <small class="d-block">
+                                        Fecha de cierre:
+                                        {{ c.fecha_cierre|date:"d/m/Y"|default:"No disponible" }}
+                                    </small>
+                                </span>
+
+                                <a class="btn btn-sm btn-outline-danger"
+                                   href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                    Ver
+                                </a>
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item text-body-secondary">
+                                No hay compromisos realizados fuera de plazo.
+                            </li>
+                        {% endfor %}
+                    </ul>
+
+                    {% if plazos.realizados_fuera_de_plazo|length > 5 %}
+                        <button class="btn btn-sm btn-outline-danger mt-2"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#realizadosFueraRestantes">
+                            Ver los restantes ({{ plazos.realizados_fuera_de_plazo|length|add:"-5" }})
+                        </button>
+
+                        <div class="collapse mt-2" id="realizadosFueraRestantes">
+                            <ul class="list-group">
+                                {% for c in plazos.realizados_fuera_de_plazo|slice:"5:" %}
+                                    <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
+                                        <span>
+                                            <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                            · {{ c.funcionario.nombre }}
+
+                                            <small class="d-block">
+                                                Fecha comprometida:
+                                                {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                            </small>
+
+                                            <small class="d-block">
+                                                Fecha de cierre:
+                                                {{ c.fecha_cierre|date:"d/m/Y"|default:"No disponible" }}
+                                            </small>
+                                        </span>
+
+                                        <a class="btn btn-sm btn-outline-danger"
+                                           href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                            Ver
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                </section>
+
+            </div>
         </div>
     </div>
 
