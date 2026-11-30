@@ -40,7 +40,6 @@
         <div class="card-header">Datos del compromiso</div>
 
         <div class="card-body">
-
             {% if actividad_origen %}
                 <div class="alert alert-info">
                     Este compromiso se está registrando desde la actividad
@@ -500,6 +499,93 @@
         {% include "partials/_pagination.html" %}
     </div>
 
+    <!-- NUEVA SECCIÓN: DETALLE DE LOS COMPROMISOS DEL RESUMEN -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-header">
+            Compromisos incluidos en el resumen
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>N.º</th>
+                        <th>Solicitante</th>
+                        <th>Origen</th>
+                        <th>Responsable</th>
+                        <th>Delegación</th>
+                        <th>Fecha comprometida</th>
+                        <th>Estado</th>
+                        <th>Período</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for c in compromisos_detalle %}
+                        <tr>
+                            <td>#{{ c.pk }}</td>
+
+                            <td>{{ c.solicitante }}</td>
+
+                            <td>{{ c.origen }}</td>
+
+                            <td>
+                                {{ c.funcionario.nombre|default:"—" }}
+                            </td>
+
+                            <td>
+                                {{ c.delegacion_historica.nombre|default:"—" }}
+                            </td>
+
+                            <td>
+                                {{ c.fecha_comprometida|date:"d/m/Y" }}
+                            </td>
+
+                            <td>
+                                {% if c.estado == "Realizado" %}
+                                    <span class="badge text-bg-success">
+                                        {{ c.estado }}
+                                    </span>
+                                {% elif c.estado == "En proceso" %}
+                                    <span class="badge text-bg-info">
+                                        {{ c.estado }}
+                                    </span>
+                                {% elif c.estado == "Pendiente" %}
+                                    <span class="badge text-bg-warning">
+                                        {{ c.estado }}
+                                    </span>
+                                {% else %}
+                                    <span class="badge text-bg-secondary">
+                                        {{ c.estado }}
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ c.periodo|default:"—" }}
+                            </td>
+
+                            <td>
+                                <a class="btn btn-sm btn-outline-danger"
+                                   href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                    Ver
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="9"
+                                class="text-center text-body-secondary py-3">
+                                No hay compromisos para los filtros seleccionados.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <div class="card shadow-sm">
         <div class="card-header">Control de plazos</div>
 
@@ -608,22 +694,26 @@
 
     <div class="card shadow-sm mb-3">
         <div class="card-body">
-            <form method="get" class="row g-2 align-items-end">
 
-                <div class="col-md-3">
+            <form method="get"
+                style="display: grid;
+                        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+                        gap: 12px;
+                        align-items: end;">
+
+                <div>
                     <label class="form-label" for="q">Buscar</label>
                     <input class="form-control"
-                           id="q"
-                           name="q"
-                           value="{{ filtros.q|default:'' }}"
-                           placeholder="N.º de compromiso, solicitante u origen"
+                        id="q"
+                        name="q"
+                        value="{{ filtros.q|default:'' }}"
+                        placeholder="N.º, solicitante u origen">
                 </div>
 
-                <div class="col-md-2">
+                <div>
                     <label class="form-label" for="estado">Estado</label>
                     <select class="form-select" id="estado" name="estado">
                         <option value="">Todos</option>
-
                         {% for valor, etiqueta in estados %}
                             <option value="{{ valor }}"
                                 {% if filtros.estado == valor %}selected{% endif %}>
@@ -633,30 +723,20 @@
                     </select>
                 </div>
 
-                <div class="col-md-2">
+                <div>
                     <label class="form-label" for="plazo">Plazo</label>
                     <select class="form-select" id="plazo" name="plazo">
                         <option value="">Todos</option>
-                        <option value="vencido"
-                            {% if filtros.plazo == "vencido" %}selected{% endif %}>
-                            Vencidos
-                        </option>
-                        <option value="por_vencer"
-                            {% if filtros.plazo == "por_vencer" %}selected{% endif %}>
-                            Por vencer
-                        </option>
-                        <option value="abiertos"
-                            {% if filtros.plazo == "abiertos" %}selected{% endif %}>
-                            Abiertos
-                        </option>
+                        <option value="vencido" {% if filtros.plazo == "vencido" %}selected{% endif %}>Vencidos</option>
+                        <option value="por_vencer" {% if filtros.plazo == "por_vencer" %}selected{% endif %}>Por vencer</option>
+                        <option value="abiertos" {% if filtros.plazo == "abiertos" %}selected{% endif %}>Abiertos</option>
                     </select>
                 </div>
 
-                <div class="col-md-2">
+                <div>
                     <label class="form-label" for="periodo">Período</label>
                     <select class="form-select" id="periodo" name="periodo">
                         <option value="">Todos</option>
-
                         {% for p in periodos %}
                             <option value="{{ p.pk }}"
                                 {% if filtros.periodo == p.pk|stringformat:"s" %}selected{% endif %}>
@@ -667,16 +747,10 @@
                 </div>
 
                 {% if delegaciones %}
-                    <div class="col-md-3">
-                        <label class="form-label" for="delegacion">
-                            Delegación
-                        </label>
-
-                        <select class="form-select"
-                                id="delegacion"
-                                name="delegacion">
+                    <div>
+                        <label class="form-label" for="delegacion">Delegación</label>
+                        <select class="form-select" id="delegacion" name="delegacion">
                             <option value="">Todas</option>
-
                             {% for d in delegaciones %}
                                 <option value="{{ d.pk }}"
                                     {% if filtros.delegacion == d.pk|stringformat:"s" %}selected{% endif %}>
@@ -687,16 +761,10 @@
                     </div>
                 {% endif %}
 
-                <div class="col-md-3">
-                    <label class="form-label" for="funcionario">
-                        Responsable
-                    </label>
-
-                    <select class="form-select"
-                            id="funcionario"
-                            name="funcionario">
+                <div>
+                    <label class="form-label" for="funcionario">Responsable</label>
+                    <select class="form-select" id="funcionario" name="funcionario">
                         <option value="">Todos</option>
-
                         {% for f in funcionarios %}
                             <option value="{{ f.pk }}"
                                 {% if filtros.funcionario == f.pk|stringformat:"s" %}selected{% endif %}>
@@ -706,45 +774,45 @@
                     </select>
                 </div>
 
-                <div class="col-md-2">
+                <div>
                     <label class="form-label" for="fecha_desde">Desde</label>
                     <input class="form-control"
-                           type="date"
-                           id="fecha_desde"
-                           name="fecha_desde"
-                           value="{{ filtros.fecha_desde|default:'' }}">
+                        type="date"
+                        id="fecha_desde"
+                        name="fecha_desde"
+                        value="{{ filtros.fecha_desde|default:'' }}">
                 </div>
 
-                <div class="col-md-2">
+                <div>
                     <label class="form-label" for="fecha_hasta">Hasta</label>
                     <input class="form-control"
-                           type="date"
-                           id="fecha_hasta"
-                           name="fecha_hasta"
-                           value="{{ filtros.fecha_hasta|default:'' }}">
+                        type="date"
+                        id="fecha_hasta"
+                        name="fecha_hasta"
+                        value="{{ filtros.fecha_hasta|default:'' }}">
                 </div>
 
-                <div class="col-md-3">
-                    <label class="form-label" for="territorio">
-                        Territorio
-                    </label>
+                <div>
+                    <label class="form-label" for="territorio">Territorio</label>
                     <input class="form-control"
-                           id="territorio"
-                           name="territorio"
-                           value="{{ filtros.territorio|default:'' }}">
+                        id="territorio"
+                        name="territorio"
+                        value="{{ filtros.territorio|default:'' }}">
                 </div>
 
-                <div class="col-12 d-flex gap-2">
+                <div class="d-flex gap-2 flex-wrap" style="grid-column: 1 / -1;">
                     <button class="btn btn-primary" type="submit">
                         Filtrar
                     </button>
 
                     <a class="btn btn-outline-secondary"
-                       href="{% url 'agenda:compromiso_list' %}">
+                    href="{% url 'agenda:compromiso_list' %}">
                         Limpiar filtros
                     </a>
                 </div>
+
             </form>
+
         </div>
     </div>
 

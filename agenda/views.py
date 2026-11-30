@@ -17,7 +17,15 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from activities.services import actividades_visibles
 from core.exceptions import ReglaNegocioError
 from core.mixins import (
-    ROLES_OPERATIVOS, AccionPostView, GuardarMixin, ModoMixin, RolRequeridoMixin, es_transversal,
+    ROLES_OPERATIVOS,
+    AccionPostView,
+    GuardarMixin,
+    ModoMixin,
+    RolRequeridoMixin,
+    es_transversal,
+    tiene_permiso,
+    tiene_rol,
+    denegar_acceso,
 )
 from measurement.models import Periodo
 from organizations.models import Delegacion, Funcionario
@@ -270,9 +278,22 @@ class CompromisoHistorialView(RolRequeridoMixin, DetailView):
         return contexto
 
 
-@permiso_requerido("agenda.ver")
+
+
+@login_required
 def resumen_colectivo(request):
     """Resumen colectivo y control de plazos."""
+
+    autorizado = (
+        tiene_rol(request.user, "Administrador")
+        or tiene_permiso(request.user, "agenda.ver")
+    )
+
+    if not autorizado:
+        return denegar_acceso(
+            request,
+            "Su rol no tiene autorización para consultar el resumen de agenda.",
+        )
 
     g = request.GET
     visibles = compromisos_visibles(request.user)
@@ -314,6 +335,17 @@ def resumen_colectivo(request):
 
     resumen["filas"] = page_obj.object_list
 
+    compromisos_detalle = qs.select_related(
+        "funcionario",
+        "delegacion",
+        "periodo",
+        "solicitud_vecinal",
+        "item_medible",
+    ).order_by(
+        "fecha_comprometida",
+        "id_compromiso",
+    )
+
     return render(
         request,
         "agenda/compromiso_.html",
@@ -329,6 +361,7 @@ def resumen_colectivo(request):
                 else []
             ),
             "resumen": resumen,
+            "compromisos_detalle": compromisos_detalle,
             "plazos": CRUDCompromiso.controlar_plazos(
                 queryset=qs
             ),
@@ -338,6 +371,7 @@ def resumen_colectivo(request):
             "page_size_options": PAGE_SIZE_OPTIONS,
         },
     )
+
 @permiso_requerido("agenda.exportar")
 @informe_excel("Informe de compromisos")
 def exportar_compromisos_excel(request):

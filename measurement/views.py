@@ -48,7 +48,11 @@ from django.core.paginator import Paginator
 from core.pagination import PageSizeMixin, PAGE_SIZE_OPTIONS, get_page_size
 from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
-from core.decorators import permiso_requerido, funcionario_requerido
+from core.decorators import (
+    permiso_requerido,
+    funcionario_requerido,
+    rol_requerido,
+)
 
 class LecturaMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_SUPERVISION
@@ -1088,9 +1092,11 @@ def desempeno_funcionario(request, pk):
             f"Desempeño: {funcionario.nombre}",
         ),
     )
-@permiso_requerido("indicadores.ver")
+
+@rol_requerido(*ROLES_SUPERVISION)
 def semaforo(request):
     """Tablero de delegación (RF-029, HU-08, HU-18, HU-21)."""
+
     periodo = _periodo_seleccionado(request)
 
     funcionarios = filtrar_por_ambito(
@@ -1104,9 +1110,9 @@ def semaforo(request):
         "delegacion_id",
     )
 
-    delegacion_sel = request.GET.get("delegacion", "")
+    delegacion_sel = request.GET.get("delegacion", "").strip()
 
-    if delegacion_sel and es_transversal(request.user):
+    if delegacion_sel.isdigit() and es_transversal(request.user):
         funcionarios = funcionarios.filter(
             delegacion_id=delegacion_sel
         )
