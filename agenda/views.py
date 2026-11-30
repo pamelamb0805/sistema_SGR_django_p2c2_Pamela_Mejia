@@ -45,6 +45,20 @@ from core.reporting import informe_excel
 from core.decorators import permiso_requerido
 from django.db.models import Q
 
+
+@login_required
+def redirigir_resumen(request):
+    """Compatibilidad con enlaces antiguos del resumen de agenda."""
+
+    query = request.GET.urlencode()
+
+    url = reverse("agenda:compromiso_list")
+
+    if query:
+        url = f"{url}?{query}"
+
+    return redirect(url)
+
 def _filtrar(qs, g):
     """Filtros de la agenda (HU-12, RF-032): responsable, estado, territorio, fechas, período, plazo e identificador."""
 
@@ -93,9 +107,11 @@ class OperativoMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_OPERATIVOS
 
 
+
 class CompromisoListView(PageSizeMixin, RolRequeridoMixin, ModoMixin, ListView):
-    """Agenda colectiva ordenada por fecha comprometida (el agrupado por fecha se hace en la plantilla)."""
-    permisos_permitidos = ('agenda.ver',)
+    """Agenda colectiva con indicadores y resumen de cumplimiento."""
+
+    permisos_permitidos = ("agenda.ver",)
     template_name = "agenda/compromiso_.html"
     context_object_name = "compromisos"
     paginate_by = 20
@@ -108,32 +124,64 @@ class CompromisoListView(PageSizeMixin, RolRequeridoMixin, ModoMixin, ListView):
             self.request.user
         ).prefetch_related("historial")
 
-        return _filtrar(qs, self.request.GET)
+        return _filtrar(qs, self.request.GET).select_related(
+            "funcionario",
+            "delegacion",
+            "periodo",
+            "item_medible",
+        ).order_by(
+            "fecha_comprometida",
+            "id_compromiso",
+        )
 
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
+
         g = self.request.GET
-        visibles = compromisos_visibles(self.request.user)
+        usuario = self.request.user
+
+        # Conjunto completo filtrado, sin limitarlo a la página actual.
+        queryset_filtrado = self.object_list
+
+        # Indicadores generales de la agenda.
+        resumen = CRUDCompromiso.resumen_colectivo(
+            queryset_filtrado
+        )
+
+        plazos = CRUDCompromiso.controlar_plazos(
+            queryset=queryset_filtrado
+        )
+
+        visibles = compromisos_visibles(usuario)
 
         contexto.update(
             filtros=g,
             estados=Compromiso.ESTADOS,
             periodos=Periodo.objects.all(),
+
             funcionarios=Funcionario.objects.filter(
                 pk__in=visibles.values("funcionario_id")
             ),
+
             delegaciones=(
                 Delegacion.objects.all()
-                if es_transversal(self.request.user)
+                if es_transversal(usuario)
                 else []
             ),
-            plazos=CRUDCompromiso.controlar_plazos(
-                queryset=self.object_list
-            ),
+
+            resumen=resumen,
+            plazos=plazos,
             hoy=timezone.localdate(),
+
+            page_size=get_page_size(
+                self.request,
+                self.page_size_session_key,
+            ),
+            page_size_options=PAGE_SIZE_OPTIONS,
         )
 
         return contexto
+
 
 class CompromisoDetailView(RolRequeridoMixin, ModoMixin, DetailView):
     permisos_permitidos = ('agenda.ver',)

@@ -492,7 +492,7 @@
                     {% endif %}
 
                     <li class="nav-item">
-                        <a class="nav-link {% if ns == 'agenda' and name != 'resumen' %}active{% endif %}"
+                        <a class="nav-link {% if ns == 'agenda' %}active{% endif %}"
                            href="{% url 'agenda:compromiso_list' %}">
                             <i class="bi bi-calendar-event"></i>Agenda colectiva
                         </a>
@@ -505,13 +505,6 @@
                         </a>
                     </li>
                     {% endif %}
-
-                    <li class="nav-item">
-                        <a class="nav-link {% if ns == 'agenda' and name == 'resumen' %}active{% endif %}"
-                           href="{% url 'agenda:resumen' %}">
-                            <i class="bi bi-pie-chart"></i>Resumen de agenda
-                        </a>
-                    </li>
 
                     {% if sgr_puede_registrar or sgr_es_transversal %}
                     <li class="nav-item">
