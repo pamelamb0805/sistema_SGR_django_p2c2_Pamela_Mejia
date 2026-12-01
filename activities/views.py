@@ -81,9 +81,10 @@ def filtrar_busqueda_actividad(queryset, termino):
     if coincidencia:
         id_actividad = int(coincidencia.group(1))
         consulta |= Q(id_actividad=id_actividad)
-        consulta |= consulta_busqueda_general(queryset, termino)
 
-    return queryset.filter(consulta)
+    consulta |= consulta_busqueda_general(queryset, termino)
+
+    return queryset.filter(consulta).distinct()
 
 class OperativoMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_OPERATIVOS
@@ -201,15 +202,16 @@ class ActividadListView(PageSizeMixin, RolRequeridoMixin, ModoMixin, ListView):
                 | Q(catalogo_nombre__icontains=termino)
             )
 
-            # Permite buscar por ID numérico o código ACT-0000866.
+            # Permite buscar por ID o código ACT-0000866.
             codigo = termino.upper().replace("ACT-", "").strip()
 
             if codigo.isdigit():
-                consulta |= Q(id_actividad=int(codigo.lstrip("0") or "0"))
-                consulta |= consulta_busqueda_general(queryset, termino)
+                consulta |= Q(
+                    id_actividad=int(codigo.lstrip("0") or "0")
+                )
 
-            qs = qs.filter(consulta)
-
+            consulta |= consulta_busqueda_general(qs, termino)
+            qs = qs.filter(consulta).distinct()
 
         return qs.order_by("-fecha", "-id_actividad")
 
@@ -631,14 +633,12 @@ class ValidacionBandejaView(
                 | Q(actividad__catalogo_nombre__icontains=q)
             )
 
-            # También permite buscar por ID de evidencia o actividad.
             if q.isdigit():
                 consulta |= (
                     Q(id_evidencia=int(q))
                     | Q(actividad__id_actividad=int(q))
                 )
 
-            # Permite buscar una actividad escribiendo ACT-0000866.
             coincidencia = re.fullmatch(
                 r"ACT[-\s]?0*(\d+)",
                 q,
@@ -648,12 +648,10 @@ class ValidacionBandejaView(
             if coincidencia:
                 consulta |= Q(
                     actividad__id_actividad=int(coincidencia.group(1))
-                    
                 )
-                consulta |= consulta_busqueda_general(queryset, termino)
 
-            qs = qs.filter(consulta)
-
+            consulta |= consulta_busqueda_general(qs, q)
+            qs = qs.filter(consulta).distinct()
 
         return qs.select_related(
             "actividad",
@@ -837,7 +835,7 @@ def exportar_actividades_excel(request):
     termino = filtros.get("q", "").strip()
 
     if termino:
-        queryset = queryset.filter(
+        consulta = (
             Q(accion__icontains=termino)
             | Q(contacto__icontains=termino)
             | Q(funcionario__nombre__icontains=termino)
@@ -848,6 +846,16 @@ def exportar_actividades_excel(request):
             | Q(catalogo__nombre__icontains=termino)
             | Q(catalogo_nombre__icontains=termino)
         )
+
+        codigo = termino.upper().replace("ACT-", "").strip()
+
+        if codigo.isdigit():
+            consulta |= Q(
+                id_actividad=int(codigo.lstrip("0") or "0")
+            )
+
+        consulta |= consulta_busqueda_general(queryset, termino)
+        queryset = queryset.filter(consulta).distinct()
 
     libro = Workbook()
     hoja = libro.active
@@ -981,7 +989,8 @@ def exportar_validaciones_excel(request):
             consulta |= Q(
                 actividad__id_actividad=int(coincidencia.group(1))
             )
-            consulta |= consulta_busqueda_general(queryset, q)
+        consulta |= consulta_busqueda_general(queryset, q)
+        queryset = queryset.filter(consulta).distinct()
 
         queryset = queryset.filter(consulta)
 

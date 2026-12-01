@@ -101,7 +101,9 @@ def _filtrar(qs, g):
 
         if identificador.isdigit():
             consulta |= Q(id_compromiso=int(identificador))
-            consulta |= consulta_busqueda_general(qs, termino)
+        
+        consulta |= consulta_busqueda_general(qs, termino)
+        qs = qs.filter(consulta).distinct()
 
         qs = qs.filter(consulta).distinct()
 
