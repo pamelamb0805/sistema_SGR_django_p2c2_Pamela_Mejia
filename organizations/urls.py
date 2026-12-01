@@ -181,4 +181,10 @@ urlpatterns = [
         name="cargo_exportar_excel",
     ),
 
-    ]
+        path("delegaciones/exportar-pdf/", views.exportar_delegaciones_pdf, name="delegacion_exportar_pdf"),
+    path("roles/exportar-pdf/", views.exportar_roles_pdf, name="rol_exportar_pdf"),
+    path("usuarios/exportar-pdf/", views.exportar_usuarios_pdf, name="usuario_exportar_pdf"),
+    path("cargos/<int:pk>/items/exportar-pdf/", views.exportar_items_pdf, name="item_exportar_pdf"),
+    path("funcionarios/exportar-pdf/", views.exportar_funcionarios_pdf, name="funcionario_exportar_pdf"),
+    path("cargos/exportar-pdf/", views.exportar_cargos_pdf, name="cargo_exportar_pdf"),
+]
