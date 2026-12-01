@@ -23,14 +23,14 @@ from reportlab.platypus import (
 )
 
 
-def exportar_excel_a_pdf(request, vista_excel, titulo, nombre_archivo):
+def exportar_excel_a_pdf(request, vista_excel, titulo, nombre_archivo, *args, **kwargs):
     """
     Reutiliza la exportación Excel existente y la convierte
     en un informe PDF institucional.
     Conserva los filtros y permisos de la vista original.
     """
 
-    respuesta_excel = vista_excel(request)
+    respuesta_excel = vista_excel(request, *args, **kwargs)
 
     if respuesta_excel.status_code != 200:
         return respuesta_excel
