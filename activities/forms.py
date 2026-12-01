@@ -31,6 +31,7 @@ class ActividadForm(BootstrapFormMixin, forms.ModelForm):
             "contacto",
             "telefono",
             "ingreso_agenda_colectiva",
+            "funcionario",
         ]
         widgets = {
             "fecha": forms.DateInput(
@@ -62,7 +63,9 @@ class ActividadForm(BootstrapFormMixin, forms.ModelForm):
         if permitir_asignar:
             # El Administrador puede seleccionar al funcionario responsable.
             self.fields["funcionario"].queryset = (
-                Funcionario.objects.filter(activo=True)
+                Funcionario.objects.filter(
+                    estado=Funcionario.ESTADO_ACTIVO
+                )
                 .select_related("cargo", "delegacion")
                 .order_by("nombre")
             )
