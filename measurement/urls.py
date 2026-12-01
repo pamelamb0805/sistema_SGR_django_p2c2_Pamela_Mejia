@@ -86,4 +86,7 @@ urlpatterns = [
     ),
 
 
+    path("metas/exportar-pdf/", views.exportar_metas_pdf, name="meta_exportar_pdf"),
+    path("periodos/exportar-pdf/", views.exportar_periodos_pdf, name="periodo_exportar_pdf"),
+    path("ajustes/exportar-pdf/", views.exportar_ajustes_pdf, name="ajuste_exportar_pdf"),
 ]
