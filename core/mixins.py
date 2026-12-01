@@ -211,6 +211,7 @@ def get_permisos(user):
             "agenda.estado",
             "actividades.registrar",
             "evidencias.ver",
+            "reportes.exportar",
         })
 
     # Funcionarios y Delegados pueden registrar y editar
