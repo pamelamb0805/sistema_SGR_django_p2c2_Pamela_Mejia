@@ -206,11 +206,13 @@ def get_permisos(user):
     roles = get_roles(user)
 
     # Facultades transversales del Administrador.
+    # Facultades transversales del Administrador.
     if ROL_ADMINISTRADOR in roles:
         permisos.update({
             "agenda.estado",
             "actividades.registrar",
             "evidencias.ver",
+            "reportes.exportar",
         })
 
     # Funcionarios y Delegados pueden registrar y editar
