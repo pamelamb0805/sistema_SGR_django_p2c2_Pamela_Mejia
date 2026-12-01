@@ -25,4 +25,6 @@ urlpatterns = [
     views.exportar_resumen_colectivo_excel,
     name="resumen_exportar_excel",
     ),
+    path("exportar-pdf/", views.exportar_compromisos_pdf, name="compromiso_exportar_pdf"),
+    path("resumen/exportar-pdf/", views.exportar_resumen_colectivo_pdf, name="resumen_exportar_pdf"),
 ]
