@@ -554,18 +554,19 @@ def cambiar_estado(
     observacion="",
 ):
     transiciones = {
-        SolicitudVecinal.ESTADO_CREADO: {
-            SolicitudVecinal.ESTADO_PENDIENTE,
-        },
-        SolicitudVecinal.ESTADO_PENDIENTE: {
-            SolicitudVecinal.ESTADO_PROCESO,
-        },
-        SolicitudVecinal.ESTADO_PROCESO: {
-            SolicitudVecinal.ESTADO_PENDIENTE,
-            SolicitudVecinal.ESTADO_CONCLUIDO,
-        },
-        SolicitudVecinal.ESTADO_CONCLUIDO: set(),
-    }
+    Compromiso.ESTADO_SOLICITUD_CREADO: {
+        Compromiso.ESTADO_SOLICITUD_PENDIENTE,
+        Compromiso.ESTADO_SOLICITUD_PROCESO,
+    },
+    Compromiso.ESTADO_SOLICITUD_PENDIENTE: {
+        Compromiso.ESTADO_SOLICITUD_PROCESO,
+    },
+    Compromiso.ESTADO_SOLICITUD_PROCESO: {
+        Compromiso.ESTADO_SOLICITUD_PENDIENTE,
+        Compromiso.ESTADO_SOLICITUD_CONCLUIDO,
+    },
+    Compromiso.ESTADO_SOLICITUD_CONCLUIDO: set(),
+}
 
     if nuevo_estado not in dict(SolicitudVecinal.ESTADOS):
         raise ValueError("Estado de solicitud no válido.")

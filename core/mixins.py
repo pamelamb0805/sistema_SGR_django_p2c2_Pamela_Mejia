@@ -95,10 +95,13 @@ def tiene_rol(user, *roles):
     return bool(get_roles(user) & set(roles))
 
 
+
 def get_permisos(user):
     """
-    Obtiene todos los permisos funcionales de los roles asignados
-    al funcionario del usuario autenticado.
+    Une los permisos funcionales configurados en los roles del usuario.
+    Los permisos se almacenan como listas JSON en Rol.permisos.
+    El rol Administrador incorpora los permisos administrativos
+    transversales definidos por el sistema.
     """
     if not getattr(user, "is_authenticated", False):
         return set()
@@ -106,19 +109,23 @@ def get_permisos(user):
     if getattr(user, "is_superuser", False):
         return {"*"}
 
-    cache = getattr(user, "_sgr_permisos", None)
-
-    if cache is not None:
-        return cache
+    funcionario = get_funcionario(user)
+    if funcionario is None or not funcionario.activo:
+        return set()
 
     permisos = set()
-    funcionario = get_funcionario(user)
 
-    if funcionario is not None:
-        for rol in funcionario.roles.all():
-            permisos.update(rol.permisos or [])
+    for lista in funcionario.roles.values_list("permisos", flat=True):
+        if isinstance(lista, (list, tuple, set)):
+            permisos.update(
+                str(item).strip()
+                for item in lista
+                if item
+            )
 
-    user._sgr_permisos = permisos
+    # El Administrador puede gestionar los estados de compromisos.
+    if ROL_ADMINISTRADOR in get_roles(user):
+        permisos.add("agenda.estado")
 
     return permisos
 
