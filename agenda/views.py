@@ -59,8 +59,9 @@ def redirigir_resumen(request):
 
     return redirect(url)
 
+
 def _filtrar(qs, g):
-    """Filtros de la agenda (HU-12, RF-032): responsable, estado, territorio, fechas, período, plazo e identificador."""
+    """Aplica filtros específicos y búsqueda general sobre los datos del compromiso."""
 
     for campo, filtro in (
         ("funcionario", "funcionario_id"),
@@ -70,29 +71,38 @@ def _filtrar(qs, g):
         ("fecha_desde", "fecha_comprometida__gte"),
         ("fecha_hasta", "fecha_comprometida__lte"),
     ):
-        if g.get(campo):
-            qs = qs.filter(**{filtro: g[campo]})
+        valor = g.get(campo, "").strip()
+        if valor:
+            qs = qs.filter(**{filtro: valor})
 
-    if g.get("territorio", "").strip():
-        qs = qs.filter(
-            territorio__icontains=g["territorio"].strip()
+    territorio = g.get("territorio", "").strip()
+    if territorio:
+        qs = qs.filter(territorio__icontains=territorio)
+
+    termino = g.get("q", "").strip()
+
+    if termino:
+        consulta = (
+            Q(solicitante__icontains=termino)
+            | Q(origen__icontains=termino)
+            | Q(territorio__icontains=termino)
+            | Q(observacion__icontains=termino)
+            | Q(area_apoyo__icontains=termino)
+            | Q(estado__icontains=termino)
+            | Q(plazo__icontains=termino)
+            | Q(funcionario__nombre__icontains=termino)
+            | Q(delegacion__nombre__icontains=termino)
+            | Q(item_medible__nombre_item__icontains=termino)
+            | Q(periodo__nombre__icontains=termino)
         )
 
-    if g.get("q", "").strip():
-        q = g["q"].strip()
+        # Permite buscar por identificador numérico del compromiso.
+        if termino.isdigit():
+            consulta |= Q(pk=int(termino))
 
-        if q.isdigit():
-            qs = qs.filter(pk=int(q))
-        else:
-            qs = qs.filter(
-                Q(solicitante__icontains=q)
-                | Q(origen__icontains=q)
-                | Q(territorio__icontains=q)
-                | Q(observacion__icontains=q)
-                | Q(area_apoyo__icontains=q)
-            )
+        qs = qs.filter(consulta).distinct()
 
-    plazo = g.get("plazo")
+    plazo = g.get("plazo", "")
 
     if plazo == "vencido":
         qs = qs.vencidos()
