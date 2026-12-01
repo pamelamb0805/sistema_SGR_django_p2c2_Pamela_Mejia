@@ -153,6 +153,7 @@
                 <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
                 Exportar Excel
             </a>
+            <a class="btn btn-outline-danger" href="{% url 'social:caso_exportar_pdf' %}?{{ request.GET.urlencode }}"><i class="bi bi-file-earmark-pdf me-1"></i>Guardar PDF</a>
 
             {% if puede_editar %}
                 <a class="btn btn-primary" href="{% url 'social:caso_create' %}">
@@ -713,6 +714,7 @@
                         <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
                         Exportar Excel
                     </a>
+                    <a class="btn btn-outline-danger" href="{% url 'social:estadisticas_exportar_pdf' %}?{{ request.GET.urlencode }}"><i class="bi bi-file-earmark-pdf me-1"></i>Guardar PDF</a>
                 </div>
             </form>
         </div>
