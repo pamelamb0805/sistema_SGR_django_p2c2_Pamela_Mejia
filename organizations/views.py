@@ -54,6 +54,7 @@ from django.utils import timezone
 from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
 from core.decorators import permiso_requerido
+from core.exportacion_pdf import exportar_excel_a_pdf
 from core.busquedas import consulta_busqueda_general
 
 # ---------------------------------------------------------------------------
@@ -1578,3 +1579,27 @@ def exportar_cargos_excel(request):
     respuesta["Cache-Control"] = "private, no-store"
     libro.save(respuesta)
     return respuesta
+
+# Exportaciones PDF institucionales.
+def exportar_delegaciones_pdf(request):
+    return exportar_excel_a_pdf(request, exportar_delegaciones_excel, "Informe de delegaciones", "delegaciones.pdf")
+
+
+def exportar_roles_pdf(request):
+    return exportar_excel_a_pdf(request, exportar_roles_excel, "Informe de roles", "roles.pdf")
+
+
+def exportar_usuarios_pdf(request):
+    return exportar_excel_a_pdf(request, exportar_usuarios_excel, "Informe de usuarios", "usuarios.pdf")
+
+
+def exportar_items_pdf(request, pk):
+    return exportar_excel_a_pdf(request, lambda req: exportar_items_excel(req, pk), "Informe de ítems medibles", f"items_cargo_{pk}.pdf")
+
+
+def exportar_funcionarios_pdf(request):
+    return exportar_excel_a_pdf(request, exportar_funcionarios_excel, "Informe de funcionarios", "funcionarios.pdf")
+
+
+def exportar_cargos_pdf(request):
+    return exportar_excel_a_pdf(request, exportar_cargos_excel, "Informe de cargos y funciones", "cargos.pdf")
