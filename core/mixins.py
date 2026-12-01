@@ -175,15 +175,16 @@ def get_alcances(user):
 
 
 
+
+
 def get_permisos(user):
     """
     Une los permisos funcionales configurados en los roles
-    y agrega las facultades transversales del Administrador.
+    y agrega las facultades transversales correspondientes.
     """
     if not getattr(user, "is_authenticated", False):
         return set()
 
-    # El superadministrador conserva acceso total.
     if getattr(user, "is_superuser", False):
         return {"*"}
 
@@ -212,13 +213,18 @@ def get_permisos(user):
             "evidencias.ver",
         })
 
-    # Funcionario y Delegado pueden adjuntar evidencias
-    # únicamente a sus propias actividades.
+    # Funcionarios y Delegados pueden registrar y editar
+    # sus propias actividades, además de adjuntar evidencias.
     if roles.intersection(ROLES_OPERATIVOS):
         permisos.add("evidencias.registrar")
 
-    return permisos
+        if "crear" in permisos:
+            permisos.add("actividades.registrar")
 
+        if "actualizar" in permisos:
+            permisos.add("actividades.editar")
+
+    return permisos
 
 def tiene_permiso(user, *permisos):
     """
