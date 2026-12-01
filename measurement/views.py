@@ -1710,3 +1710,15 @@ def exportar_semaforo_pdf(request):
         "Informe de Semáforo de Delegación",
         "semaforo_delegacion.pdf",
     )
+
+# Exportaciones PDF institucionales.
+def exportar_metas_pdf(request):
+    return exportar_excel_a_pdf(request, exportar_metas_excel, "Informe de metas", "metas.pdf")
+
+
+def exportar_periodos_pdf(request):
+    return exportar_excel_a_pdf(request, exportar_periodos_excel, "Informe de períodos", "periodos.pdf")
+
+
+def exportar_ajustes_pdf(request):
+    return exportar_excel_a_pdf(request, exportar_ajustes_excel, "Informe de incentivos y penalizaciones", "incentivos_penalizaciones.pdf")
