@@ -166,10 +166,12 @@ def get_alcances(user):
     )
 
 
+
+
 def get_permisos(user):
     """
-    Une los permisos funcionales configurados en los roles del usuario.
-    Los permisos se almacenan como listas JSON en Rol.permisos.
+    Une los permisos funcionales configurados en los roles del usuario
+    y agrega las facultades transversales del Administrador.
     """
     if not getattr(user, "is_authenticated", False):
         return set()
@@ -178,13 +180,23 @@ def get_permisos(user):
         return {"*"}
 
     funcionario = get_funcionario(user)
+
     if funcionario is None or not funcionario.activo:
         return set()
 
     permisos = set()
+
     for lista in funcionario.roles.values_list("permisos", flat=True):
         if isinstance(lista, (list, tuple, set)):
-            permisos.update(str(item).strip() for item in lista if item)
+            permisos.update(
+                str(item).strip()
+                for item in lista
+                if item
+            )
+
+    if ROL_ADMINISTRADOR in get_roles(user):
+        permisos.add("agenda.estado")
+        permisos.add("actividades.registrar")
 
     return permisos
 

@@ -16,8 +16,16 @@ from django.views.generic import CreateView, DetailView, FormView, ListView, Upd
 
 from core.exceptions import ReglaNegocioError
 from core.mixins import (
-    ROLES_OPERATIVOS, ROLES_SUPERVISION, ROLES_VALIDACION, AccionPostView, GuardarMixin, ModoMixin,
-    RolRequeridoMixin, get_funcionario, tiene_rol,
+    ROLES_OPERATIVOS,
+    ROLES_SUPERVISION,
+    ROLES_VALIDACION,
+    ROL_ADMINISTRADOR,
+    AccionPostView,
+    GuardarMixin,
+    ModoMixin,
+    RolRequeridoMixin,
+    get_funcionario,
+    tiene_rol,
 )
 from measurement.models import Periodo
 from organizations.models import Funcionario, ItemMedible
@@ -75,7 +83,7 @@ class ActividadListView(PageSizeMixin, RolRequeridoMixin, ModoMixin, ListView):
     paginate_by = 15
     page_size_session_key = "actividad_page_size"
     titulo = "Actividades"
-    roles_edicion = ROLES_OPERATIVOS
+    roles_edicion = ROLES_OPERATIVOS + (ROL_ADMINISTRADOR,)
 
     def get_queryset(self):
         from django.utils.dateparse import parse_date
@@ -267,39 +275,64 @@ class _FormularioActividadMixin(ModoMixin, GuardarMixin):
         return kwargs
 
 
+
 class ActividadCreateView(OperativoMixin, _FormularioActividadMixin, CreateView):
-    permisos_permitidos = ('actividades.registrar',)
+    permisos_permitidos = ("actividades.registrar",)
+    roles_permitidos = ROLES_OPERATIVOS + (ROL_ADMINISTRADOR,)
+    roles_edicion = ROLES_OPERATIVOS + (ROL_ADMINISTRADOR,)
     titulo = "Registrar actividad"
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
 
-        kwargs["funcionario"] = get_funcionario(
-            self.request.user
+        es_administrador = tiene_rol(
+            self.request.user,
+            ROL_ADMINISTRADOR,
         )
 
-        kwargs["area"] = (
-            self.request.GET.get("area") or None
-        )
+        kwargs["permitir_asignar"] = es_administrador
+        kwargs["area"] = self.request.GET.get("area") or None
 
-        kwargs["instance"] = Actividad(
-            funcionario=get_funcionario(self.request.user)
-        )
+        if es_administrador:
+            # El Administrador debe seleccionar al responsable
+            # desde el formulario.
+            kwargs["instance"] = Actividad()
+        else:
+            # Los demás actores registran sus propias actividades.
+            funcionario = get_funcionario(self.request.user)
+
+            kwargs["funcionario"] = funcionario
+            kwargs["instance"] = Actividad(
+                funcionario=funcionario
+            )
 
         return kwargs
-    
+
     def guardar(self, form):
-        self.object = CRUDActividad.crear_actividad(form.instance, self.request.user)
-        self.mensaje_exito = (f"Actividad registrada. Identificador: {self.object.pk} · "
-                              f"Código: {self.object.codigo}. Ahora adjunte su evidencia.")
+        self.object = CRUDActividad.crear_actividad(
+            form.instance,
+            self.request.user,
+        )
+
+        self.mensaje_exito = (
+            f"Actividad registrada. Identificador: {self.object.pk} · "
+            f"Código: {self.object.codigo}. Ahora adjunte su evidencia."
+        )
 
     def get_success_url(self):
         if self.object.ingreso_agenda_colectiva:
-            try:   # el compromiso se completa en la app agenda (si ya está disponible)
-                return reverse("agenda:compromiso_create") + f"?actividad={self.object.pk}"
+            try:
+                return (
+                    reverse("agenda:compromiso_create")
+                    + f"?actividad={self.object.pk}"
+                )
             except NoReverseMatch:
                 pass
-        return reverse("activities:actividad_detail", args=[self.object.pk])
+
+        return reverse(
+            "activities:actividad_detail",
+            args=[self.object.pk],
+        )
 
 
 class ActividadUpdateView(OperativoMixin, _FormularioActividadMixin, UpdateView):
