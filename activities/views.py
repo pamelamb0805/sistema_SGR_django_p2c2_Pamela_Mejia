@@ -46,6 +46,7 @@ from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
 from core.decorators import permiso_requerido
 from core.busquedas import consulta_busqueda_general
+from core.exportacion_pdf import exportar_excel_a_pdf
 import re
 
 TIPOS_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "pdf": "application/pdf"}
@@ -1053,3 +1054,18 @@ def exportar_validaciones_excel(request):
 
     libro.save(respuesta)
     return respuesta
+
+
+# Exportaciones PDF institucionales: reutilizan filtros y permisos del Excel.
+def exportar_actividades_pdf(request):
+    return exportar_excel_a_pdf(
+        request, exportar_actividades_excel,
+        "Informe de actividades", "actividades.pdf",
+    )
+
+
+def exportar_validaciones_pdf(request):
+    return exportar_excel_a_pdf(
+        request, exportar_validaciones_excel,
+        "Informe de validación de evidencias", "validacion_evidencias.pdf",
+    )

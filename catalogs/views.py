@@ -20,6 +20,7 @@ from .services import CRUDCatalogo
 from core.mixins import ModalFormPageMixin
 from core.pagination import PageSizeMixin   
 from core.decorators import permiso_requerido
+from core.exportacion_pdf import exportar_excel_a_pdf
 from core.busquedas import consulta_busqueda_general
 
 class LecturaMixin(RolRequeridoMixin):
@@ -249,3 +250,7 @@ def exportar_catalogos_excel(request):
     libro.save(respuesta)
 
     return respuesta
+
+
+def exportar_catalogos_pdf(request):
+    return exportar_excel_a_pdf(request, exportar_catalogos_excel, "Informe de catálogos", "catalogos.pdf")

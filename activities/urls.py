@@ -32,4 +32,6 @@ urlpatterns = [
     views.exportar_validaciones_excel,
     name="validacion_exportar_excel",
 ),
+    path("exportar-pdf/", views.exportar_actividades_pdf, name="actividad_exportar_pdf"),
+    path("validaciones/exportar-pdf/", views.exportar_validaciones_pdf, name="validacion_exportar_pdf"),
 ]

@@ -16,4 +16,5 @@ urlpatterns = [
     views.CatalogoHistorialView.as_view(),
     name="catalogo_historial",
     ),
+    path("elementos/exportar-pdf/", views.exportar_catalogos_pdf, name="catalogo_exportar_pdf"),
 ]
