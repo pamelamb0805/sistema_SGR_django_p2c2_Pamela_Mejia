@@ -320,6 +320,16 @@ class ActividadCreateView(OperativoMixin, _FormularioActividadMixin, CreateView)
         )
 
     def get_success_url(self):
+        # Si el Administrador registra una actividad para otro
+        # funcionario, no debe crear otro compromiso automáticamente.
+        # El compromiso #129 ya existe en nuestro flujo.
+        if tiene_rol(self.request.user, ROL_ADMINISTRADOR):
+            return reverse(
+                "activities:actividad_detail",
+                args=[self.object.pk],
+            )
+
+        # Los funcionarios y delegados mantienen el flujo habitual.
         if self.object.ingreso_agenda_colectiva:
             try:
                 return (
