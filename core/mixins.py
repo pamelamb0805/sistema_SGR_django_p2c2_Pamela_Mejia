@@ -198,6 +198,10 @@ def get_permisos(user):
         permisos.add("agenda.estado")
         permisos.add("actividades.registrar")
 
+    # Funcionario y Delegado pueden adjuntar evidencias
+    # únicamente a sus propias actividades.
+    if get_roles(user).intersection(ROLES_OPERATIVOS):
+        permisos.add("evidencias.registrar")
     return permisos
 
 

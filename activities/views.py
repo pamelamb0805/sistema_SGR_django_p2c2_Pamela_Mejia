@@ -46,8 +46,43 @@ from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
 from core.decorators import permiso_requerido
 
+import re
+
 TIPOS_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "pdf": "application/pdf"}
 
+
+def filtrar_busqueda_actividad(queryset, termino):
+    """
+    Busca actividades por código ACT-0000866, número interno 866
+    o por los datos descriptivos del registro.
+    """
+    termino = (termino or "").strip()
+
+    if not termino:
+        return queryset
+
+    consulta = (
+        Q(accion__icontains=termino)
+        | Q(contacto__icontains=termino)
+        | Q(funcionario__nombre__icontains=termino)
+        | Q(funcionario__identificador_institucional__icontains=termino)
+        | Q(item__nombre_item__icontains=termino)
+        | Q(catalogo__nombre__icontains=termino)
+        | Q(catalogo_nombre__icontains=termino)
+    )
+
+    # Acepta ACT-0000866, act-0000866, 0000866 o 866.
+    coincidencia = re.fullmatch(
+        r"(?:ACT[-\s]?)?0*(\d+)",
+        termino,
+        flags=re.IGNORECASE,
+    )
+
+    if coincidencia:
+        id_actividad = int(coincidencia.group(1))
+        consulta |= Q(id_actividad=id_actividad)
+
+    return queryset.filter(consulta)
 
 class OperativoMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_OPERATIVOS
@@ -151,8 +186,9 @@ class ActividadListView(PageSizeMixin, RolRequeridoMixin, ModoMixin, ListView):
         # Búsqueda general en los datos principales del registro.
         termino = filtros.get("q", "").strip()
 
+        
         if termino:
-            qs = qs.filter(
+            consulta = (
                 Q(accion__icontains=termino)
                 | Q(contacto__icontains=termino)
                 | Q(funcionario__nombre__icontains=termino)
@@ -163,6 +199,15 @@ class ActividadListView(PageSizeMixin, RolRequeridoMixin, ModoMixin, ListView):
                 | Q(catalogo__nombre__icontains=termino)
                 | Q(catalogo_nombre__icontains=termino)
             )
+
+            # Permite buscar por ID numérico o código ACT-0000866.
+            codigo = termino.upper().replace("ACT-", "").strip()
+
+            if codigo.isdigit():
+                consulta |= Q(id_actividad=int(codigo.lstrip("0") or "0"))
+
+            qs = qs.filter(consulta)
+
 
         return qs.order_by("-fecha", "-id_actividad")
 
@@ -570,12 +615,22 @@ class ValidacionBandejaView(
         q = filtros.get("q", "").strip()
 
         if q:
-            qs = qs.filter(
+            consulta = (
                 Q(codigo_evidencia__icontains=q)
                 | Q(actividad__accion__icontains=q)
                 | Q(actividad__funcionario__nombre__icontains=q)
                 | Q(actividad__item__nombre_item__icontains=q)
+                | Q(actividad__catalogo__nombre__icontains=q)
+                | Q(actividad__catalogo_nombre__icontains=q)
             )
+
+            if q.isdigit():
+                consulta |= (
+                    Q(id_evidencia=int(q))
+                    | Q(actividad__id_actividad=int(q))
+                )
+
+            qs = qs.filter(consulta)
 
         return qs.select_related(
             "actividad",
