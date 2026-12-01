@@ -54,6 +54,7 @@ from core.decorators import (
     rol_requerido,
 )
 from core.busquedas import consulta_busqueda_general
+from core.exportacion_pdf import exportar_excel_a_pdf
 
 class LecturaMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_SUPERVISION
@@ -1700,3 +1701,12 @@ def exportar_semaforo_excel(request):
     respuesta["Cache-Control"] = "private, no-store"
     libro.save(respuesta)
     return respuesta
+
+@permiso_requerido("reportes.exportar")
+def exportar_semaforo_pdf(request):
+    return exportar_excel_a_pdf(
+        request,
+        exportar_semaforo_excel,
+        "Informe de Semáforo de Delegación",
+        "semaforo_delegacion.pdf",
+    )
