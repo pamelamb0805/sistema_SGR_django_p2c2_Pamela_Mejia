@@ -46,6 +46,7 @@ from core.decorators import permiso_requerido
 from django.db.models import Q
 from core.busquedas import busqueda_general
 from core.busquedas import consulta_busqueda_general
+from core.exportacion_pdf import exportar_excel_a_pdf
 
 @login_required
 def redirigir_resumen(request):
@@ -601,3 +602,17 @@ def exportar_resumen_colectivo_excel(request):
 
     libro.save(respuesta)
     return respuesta
+
+# Exportaciones PDF institucionales.
+def exportar_compromisos_pdf(request):
+    return exportar_excel_a_pdf(
+        request, exportar_compromisos_excel,
+        "Informe de compromisos", "compromisos.pdf",
+    )
+
+
+def exportar_resumen_colectivo_pdf(request):
+    return exportar_excel_a_pdf(
+        request, exportar_resumen_colectivo_excel,
+        "Resumen de agenda colectiva", "resumen_agenda.pdf",
+    )
