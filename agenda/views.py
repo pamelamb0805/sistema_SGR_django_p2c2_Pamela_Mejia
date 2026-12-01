@@ -81,6 +81,7 @@ def _filtrar(qs, g):
 
     termino = g.get("q", "").strip()
 
+    
     if termino:
         consulta = (
             Q(solicitante__icontains=termino)
@@ -89,16 +90,16 @@ def _filtrar(qs, g):
             | Q(observacion__icontains=termino)
             | Q(area_apoyo__icontains=termino)
             | Q(estado__icontains=termino)
-            | Q(plazo__icontains=termino)
             | Q(funcionario__nombre__icontains=termino)
             | Q(delegacion__nombre__icontains=termino)
             | Q(item_medible__nombre_item__icontains=termino)
-            | Q(periodo__nombre__icontains=termino)
         )
 
-        # Permite buscar por identificador numérico del compromiso.
-        if termino.isdigit():
-            consulta |= Q(pk=int(termino))
+        # Buscar también por el número del compromiso.
+        identificador = termino.lstrip("#").strip()
+
+        if identificador.isdigit():
+            consulta |= Q(id_compromiso=int(identificador))
 
         qs = qs.filter(consulta).distinct()
 
