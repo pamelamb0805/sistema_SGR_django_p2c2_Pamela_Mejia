@@ -20,6 +20,7 @@ from .services import CRUDCatalogo
 from core.mixins import ModalFormPageMixin
 from core.pagination import PageSizeMixin   
 from core.decorators import permiso_requerido
+from core.busquedas import consulta_busqueda_general
 
 class LecturaMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_SUPERVISION
@@ -48,11 +49,15 @@ class CatalogoListView(PageSizeMixin, LecturaMixin, ModoMixin, ListView):
 
         if g.get("q", "").strip():
             term = g["q"].strip()
-            qs = qs.filter(
+
+            consulta = (
                 Q(nombre__icontains=term)
                 | Q(codigo__icontains=term)
                 | Q(descripcion__icontains=term)
             )
+
+            consulta |= consulta_busqueda_general(qs, term)
+            qs = qs.filter(consulta).distinct()
 
         for campo in ("tipo_catalogo", "area", "estado"):
             if g.get(campo):
@@ -181,11 +186,14 @@ def exportar_catalogos_excel(request):
     termino = filtros.get("q", "").strip()
 
     if termino:
-        queryset = queryset.filter(
+        consulta = (
             Q(nombre__icontains=termino)
             | Q(codigo__icontains=termino)
             | Q(descripcion__icontains=termino)
         )
+
+        consulta |= consulta_busqueda_general(queryset, termino)
+        queryset = queryset.filter(consulta).distinct()
 
     for campo in (
         "tipo_catalogo",

@@ -53,6 +53,7 @@ from core.decorators import (
     funcionario_requerido,
     rol_requerido,
 )
+from core.busquedas import consulta_busqueda_general
 
 class LecturaMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_SUPERVISION
@@ -781,11 +782,14 @@ class AjusteListView(PageSizeMixin, LecturaMixin, AmbitoDelegacionMixin, ModoMix
 
         q = filtros.get("q", "").strip()
         if q:
-            qs = qs.filter(
+            consulta = (
                 Q(motivo__icontains=q)
                 | Q(funcionario__nombre__icontains=q)
                 | Q(meta__item__nombre_item__icontains=q)
             )
+
+            consulta |= consulta_busqueda_general(qs, q)
+            qs = qs.filter(consulta).distinct()
 
         return qs.order_by("-id_ajuste")
 
@@ -1523,11 +1527,14 @@ def exportar_ajustes_excel(request):
 
     q = filtros.get("q", "").strip()
     if q:
-        queryset = queryset.filter(
+        consulta = (
             Q(motivo__icontains=q)
             | Q(funcionario__nombre__icontains=q)
             | Q(meta__item__nombre_item__icontains=q)
         )
+
+        consulta |= consulta_busqueda_general(queryset, q)
+        queryset = queryset.filter(consulta).distinct()
 
     libro = Workbook()
     hoja = libro.active

@@ -44,7 +44,8 @@ from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
 from core.decorators import permiso_requerido
 from django.db.models import Q
-
+from core.busquedas import busqueda_general
+from core.busquedas import consulta_busqueda_general
 
 @login_required
 def redirigir_resumen(request):
@@ -100,6 +101,7 @@ def _filtrar(qs, g):
 
         if identificador.isdigit():
             consulta |= Q(id_compromiso=int(identificador))
+            consulta |= consulta_busqueda_general(qs, termino)
 
         qs = qs.filter(consulta).distinct()
 

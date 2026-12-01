@@ -45,7 +45,7 @@ from django.utils import timezone
 from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
 from core.decorators import permiso_requerido
-
+from core.busquedas import consulta_busqueda_general
 import re
 
 TIPOS_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "pdf": "application/pdf"}
@@ -81,6 +81,7 @@ def filtrar_busqueda_actividad(queryset, termino):
     if coincidencia:
         id_actividad = int(coincidencia.group(1))
         consulta |= Q(id_actividad=id_actividad)
+        consulta |= consulta_busqueda_general(queryset, termino)
 
     return queryset.filter(consulta)
 
@@ -205,6 +206,7 @@ class ActividadListView(PageSizeMixin, RolRequeridoMixin, ModoMixin, ListView):
 
             if codigo.isdigit():
                 consulta |= Q(id_actividad=int(codigo.lstrip("0") or "0"))
+                consulta |= consulta_busqueda_general(queryset, termino)
 
             qs = qs.filter(consulta)
 
@@ -646,7 +648,9 @@ class ValidacionBandejaView(
             if coincidencia:
                 consulta |= Q(
                     actividad__id_actividad=int(coincidencia.group(1))
+                    
                 )
+                consulta |= consulta_busqueda_general(queryset, termino)
 
             qs = qs.filter(consulta)
 
@@ -977,6 +981,7 @@ def exportar_validaciones_excel(request):
             consulta |= Q(
                 actividad__id_actividad=int(coincidencia.group(1))
             )
+            consulta |= consulta_busqueda_general(queryset, q)
 
         queryset = queryset.filter(consulta)
 
