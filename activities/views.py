@@ -612,25 +612,44 @@ class ValidacionBandejaView(
                 fecha_carga__date__lte=filtros["fecha_hasta"]
             )
 
+        
         q = filtros.get("q", "").strip()
 
         if q:
             consulta = (
                 Q(codigo_evidencia__icontains=q)
                 | Q(actividad__accion__icontains=q)
+                | Q(actividad__contacto__icontains=q)
                 | Q(actividad__funcionario__nombre__icontains=q)
+                | Q(
+                    actividad__funcionario__identificador_institucional__icontains=q
+                )
                 | Q(actividad__item__nombre_item__icontains=q)
                 | Q(actividad__catalogo__nombre__icontains=q)
                 | Q(actividad__catalogo_nombre__icontains=q)
             )
 
+            # También permite buscar por ID de evidencia o actividad.
             if q.isdigit():
                 consulta |= (
                     Q(id_evidencia=int(q))
                     | Q(actividad__id_actividad=int(q))
                 )
 
+            # Permite buscar una actividad escribiendo ACT-0000866.
+            coincidencia = re.fullmatch(
+                r"ACT[-\s]?0*(\d+)",
+                q,
+                flags=re.IGNORECASE,
+            )
+
+            if coincidencia:
+                consulta |= Q(
+                    actividad__id_actividad=int(coincidencia.group(1))
+                )
+
             qs = qs.filter(consulta)
+
 
         return qs.select_related(
             "actividad",
@@ -925,15 +944,42 @@ def exportar_validaciones_excel(request):
             fecha_carga__date__lte=filtros["fecha_hasta"]
         )
 
+    
     q = filtros.get("q", "").strip()
 
     if q:
-        queryset = queryset.filter(
+        consulta = (
             Q(codigo_evidencia__icontains=q)
             | Q(actividad__accion__icontains=q)
+            | Q(actividad__contacto__icontains=q)
             | Q(actividad__funcionario__nombre__icontains=q)
+            | Q(
+                actividad__funcionario__identificador_institucional__icontains=q
+            )
             | Q(actividad__item__nombre_item__icontains=q)
+            | Q(actividad__catalogo__nombre__icontains=q)
+            | Q(actividad__catalogo_nombre__icontains=q)
         )
+
+        if q.isdigit():
+            consulta |= (
+                Q(id_evidencia=int(q))
+                | Q(actividad__id_actividad=int(q))
+            )
+
+        coincidencia = re.fullmatch(
+            r"ACT[-\s]?0*(\d+)",
+            q,
+            flags=re.IGNORECASE,
+        )
+
+        if coincidencia:
+            consulta |= Q(
+                actividad__id_actividad=int(coincidencia.group(1))
+            )
+
+        queryset = queryset.filter(consulta)
+
 
     queryset = queryset.select_related(
         "actividad",
