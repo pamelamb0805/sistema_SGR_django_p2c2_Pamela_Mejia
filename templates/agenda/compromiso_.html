@@ -22,13 +22,6 @@
                 </a>
             {% endif %}
         </div>
-
-    {% elif modo == "resumen" %}
-        <a class="btn btn-outline-success"
-           href="{% url 'agenda:resumen_exportar_excel' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">
-            <i class="bi bi-file-earmark-excel me-1"></i>
-            Exportar Excel
-        </a>
     {% endif %}
 {% endblock %}
 
@@ -40,7 +33,6 @@
         <div class="card-header">Datos del compromiso</div>
 
         <div class="card-body">
-
             {% if actividad_origen %}
                 <div class="alert alert-info">
                     Este compromiso se está registrando desde la actividad
@@ -312,23 +304,57 @@
         </div>
     </div>
 
-{% elif modo == "resumen" %}
+{% else %}
+
+    <!-- FILTROS DE LA AGENDA COLECTIVA -->
 
     <div class="card shadow-sm mb-3">
         <div class="card-body">
-            <form method="get" class="row g-2 align-items-end">
+            <form method="get"
+                  style="display: grid;
+                         grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+                         gap: 12px;
+                         align-items: end;">
 
-                <div class="col-md-4">
-                    <label class="form-label" for="periodo">
-                        Período
-                    </label>
+                <div>
+                    <label class="form-label" for="q">Buscar</label>
+                    <input class="form-control"
+                           id="q"
+                           name="q"
+                           value="{{ filtros.q|default:'' }}"
+                           placeholder="N.º, solicitante u origen">
+                </div>
 
+                <div>
+                    <label class="form-label" for="estado">Estado</label>
+                    <select class="form-select" id="estado" name="estado">
+                        <option value="">Todos</option>
+                        {% for valor, etiqueta in estados %}
+                            <option value="{{ valor }}"
+                                {% if filtros.estado == valor %}selected{% endif %}>
+                                {{ etiqueta }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="form-label" for="plazo">Plazo</label>
+                    <select class="form-select" id="plazo" name="plazo">
+                        <option value="">Todos</option>
+                        <option value="vencido" {% if filtros.plazo == "vencido" %}selected{% endif %}>Vencidos</option>
+                        <option value="por_vencer" {% if filtros.plazo == "por_vencer" %}selected{% endif %}>Por vencer</option>
+                        <option value="abiertos" {% if filtros.plazo == "abiertos" %}selected{% endif %}>Abiertos</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="form-label" for="periodo">Período</label>
                     <select class="form-select" id="periodo" name="periodo">
-                        <option value="">Todos los períodos</option>
-
+                        <option value="">Todos</option>
                         {% for p in periodos %}
                             <option value="{{ p.pk }}"
-                                {% if periodo.pk == p.pk %}selected{% endif %}>
+                                {% if filtros.periodo == p.pk|stringformat:"s" %}selected{% endif %}>
                                 {{ p }}
                             </option>
                         {% endfor %}
@@ -336,16 +362,10 @@
                 </div>
 
                 {% if delegaciones %}
-                    <div class="col-md-4">
-                        <label class="form-label" for="delegacion">
-                            Delegación
-                        </label>
-
-                        <select class="form-select"
-                                id="delegacion"
-                                name="delegacion">
+                    <div>
+                        <label class="form-label" for="delegacion">Delegación</label>
+                        <select class="form-select" id="delegacion" name="delegacion">
                             <option value="">Todas</option>
-
                             {% for d in delegaciones %}
                                 <option value="{{ d.pk }}"
                                     {% if filtros.delegacion == d.pk|stringformat:"s" %}selected{% endif %}>
@@ -356,79 +376,137 @@
                     </div>
                 {% endif %}
 
-                <div class="col-md-4">
+                <div>
+                    <label class="form-label" for="funcionario">Responsable</label>
+                    <select class="form-select" id="funcionario" name="funcionario">
+                        <option value="">Todos</option>
+                        {% for f in funcionarios %}
+                            <option value="{{ f.pk }}"
+                                {% if filtros.funcionario == f.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ f.nombre }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="form-label" for="fecha_desde">Desde</label>
+                    <input class="form-control"
+                           type="date"
+                           id="fecha_desde"
+                           name="fecha_desde"
+                           value="{{ filtros.fecha_desde|default:'' }}">
+                </div>
+
+                <div>
+                    <label class="form-label" for="fecha_hasta">Hasta</label>
+                    <input class="form-control"
+                           type="date"
+                           id="fecha_hasta"
+                           name="fecha_hasta"
+                           value="{{ filtros.fecha_hasta|default:'' }}">
+                </div>
+
+                <div>
+                    <label class="form-label" for="territorio">Territorio</label>
+                    <input class="form-control"
+                           id="territorio"
+                           name="territorio"
+                           value="{{ filtros.territorio|default:'' }}">
+                </div>
+
+                <div class="d-flex gap-2 flex-wrap" style="grid-column: 1 / -1;">
                     <button class="btn btn-primary" type="submit">
-                        Aplicar filtros
+                        Filtrar
                     </button>
 
                     <a class="btn btn-outline-secondary"
-                       href="{% url 'agenda:resumen' %}">
-                        Limpiar
+                       href="{% url 'agenda:compromiso_list' %}">
+                        Limpiar filtros
                     </a>
                 </div>
             </form>
         </div>
     </div>
 
-    <div class="row g-3 mb-3">
+    <!-- INDICADORES GENERALES -->
 
-        <div class="col-md-3">
-            <div class="card shadow-sm h-100 border-start border-danger border-4">
-                <div class="card-body">
-                    <div class="text-body-secondary">Vencidos</div>
-                    <div class="fs-3 fw-bold">
-                        {{ plazos.vencidos.count }}
+    <div class="mb-3">
+        <h2 class="h5 mb-3">Indicadores de la agenda colectiva</h2>
+
+        <div class="row g-3">
+
+            <div class="col-md-3">
+                <div class="card shadow-sm border-start border-danger border-4 h-100">
+                    <div class="card-body">
+                        <div class="text-body-secondary">Vencidos</div>
+                        <div class="fs-3 fw-bold">
+                            {{ plazos.vencidos.count }}
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <div class="col-md-3">
-            <div class="card shadow-sm h-100 border-start border-warning border-4">
-                <div class="card-body">
-                    <div class="text-body-secondary">Por vencer</div>
-                    <div class="fs-3 fw-bold">
-                        {{ plazos.por_vencer.count }}
-                    </div>
-                    <small class="text-body-secondary">
-                        Próximos {{ plazos.dias_alerta }} días
-                    </small>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-body-secondary">
-                        Total de compromisos
-                    </div>
-                    <div class="fs-3 fw-bold">
-                        {{ resumen.total.total }}
+            <div class="col-md-3">
+                <div class="card shadow-sm border-start border-warning border-4 h-100">
+                    <div class="card-body">
+                        <div class="text-body-secondary">Por vencer</div>
+                        <div class="fs-3 fw-bold">
+                            {{ plazos.por_vencer.count }}
+                        </div>
+                        <small class="text-body-secondary">
+                            Próximos {{ plazos.dias_alerta }} días
+                        </small>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <div class="col-md-3">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-body-secondary">Realizados</div>
-                    <div class="fs-3 fw-bold">
-                        {{ resumen.total.realizados }}
+            <div class="col-md-3">
+                <div class="card shadow-sm border-start border-danger border-4 h-100">
+                    <div class="card-body">
+                        <div class="text-body-secondary">Realizados fuera de plazo</div>
+                        <div class="fs-3 fw-bold">
+                            {{ plazos.realizados_fuera_de_plazo|length }}
+                        </div>
                     </div>
-                    <small class="text-body-secondary">
-                        {{ resumen.total.pct_realizado }}%
-                    </small>
                 </div>
             </div>
-        </div>
 
+            <div class="col-md-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-body-secondary">Total de compromisos</div>
+                        <div class="fs-3 fw-bold">
+                            {{ resumen.total.total }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
     </div>
 
+    <!-- CUMPLIMIENTO POR RESPONSABLE -->
+
     <div class="card shadow-sm mb-3">
-        <div class="card-header">
-            Cumplimiento por responsable
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <strong>Cumplimiento por responsable</strong>
+                <small class="text-body-secondary d-block">
+                    {{ resumen.filas|length }} responsables
+                </small>
+            </div>
+
+            {% if resumen.filas|length > 5 %}
+                <button class="btn btn-sm btn-outline-primary"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#responsablesRestantes"
+                        aria-expanded="false"
+                        aria-controls="responsablesRestantes">
+                    Ver todos
+                </button>
+            {% endif %}
         </div>
 
         <div class="table-responsive">
@@ -448,7 +526,7 @@
                 </thead>
 
                 <tbody>
-                    {% for fila in resumen.filas %}
+                    {% for fila in resumen.filas|slice:":5" %}
                         <tr>
                             <td>{{ fila.nombre }}</td>
 
@@ -475,7 +553,7 @@
                 {% if resumen.filas %}
                     <tfoot class="table-light fw-bold">
                         <tr>
-                            <td>Total</td>
+                            <td>Total general</td>
 
                             {% for estado in resumen.estados %}
                                 <td>
@@ -492,324 +570,56 @@
             </table>
         </div>
 
-        {% include "partials/_pagination.html" %}
+        {% if resumen.filas|length > 5 %}
+            <div class="collapse" id="responsablesRestantes">
+                <div class="card-body border-top">
+                    <h3 class="h6">Responsables restantes</h3>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Responsable</th>
+
+                                    {% for estado in resumen.estados %}
+                                        <th>{{ estado }}</th>
+                                    {% endfor %}
+
+                                    <th>Total</th>
+                                    <th>% realizado</th>
+                                    <th>% pendiente</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {% for fila in resumen.filas|slice:"5:" %}
+                                    <tr>
+                                        <td>{{ fila.nombre }}</td>
+
+                                        {% for estado in resumen.estados %}
+                                            <td>
+                                                {{ fila.por_estado|get_item:estado|default:0 }}
+                                            </td>
+                                        {% endfor %}
+
+                                        <td>{{ fila.total }}</td>
+                                        <td>{{ fila.pct_realizado }}%</td>
+                                        <td>{{ fila.pct_pendiente }}%</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-header">Control de plazos</div>
-
-        <div class="card-body">
-
-            <h2 class="h6 text-danger">
-                Compromisos vencidos
-            </h2>
-
-            <ul class="list-group mb-4">
-                {% for c in plazos.vencidos %}
-                    <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
-                        <span>
-                            <strong>{{ c.solicitante }}</strong>
-                            · {{ c.funcionario.nombre }}
-
-                            <small class="d-block">
-                                Fecha comprometida:
-                                {{ c.fecha_comprometida|date:"d/m/Y" }}
-                            </small>
-
-                            <small class="d-block">
-                                Estado: {{ c.estado }}
-                            </small>
-                        </span>
-
-                        <a class="btn btn-sm btn-outline-danger"
-                           href="{% url 'agenda:compromiso_detail' c.pk %}">
-                            Ver
-                        </a>
-                    </li>
-                {% empty %}
-                    <li class="list-group-item text-body-secondary">
-                        No hay compromisos vencidos.
-                    </li>
-                {% endfor %}
-            </ul>
-
-            <h2 class="h6 text-warning">
-                Compromisos por vencer
-            </h2>
-
-            <ul class="list-group mb-4">
-                {% for c in plazos.por_vencer %}
-                    <li class="list-group-item list-group-item-warning d-flex justify-content-between align-items-center gap-2">
-                        <span>
-                            <strong>{{ c.solicitante }}</strong>
-                            · {{ c.funcionario.nombre }}
-
-                            <small class="d-block">
-                                Fecha comprometida:
-                                {{ c.fecha_comprometida|date:"d/m/Y" }}
-                            </small>
-                        </span>
-
-                        <a class="btn btn-sm btn-outline-warning"
-                           href="{% url 'agenda:compromiso_detail' c.pk %}">
-                            Ver
-                        </a>
-                    </li>
-                {% empty %}
-                    <li class="list-group-item text-body-secondary">
-                        No hay compromisos próximos a vencer.
-                    </li>
-                {% endfor %}
-            </ul>
-
-            <h2 class="h6 text-danger">
-                Compromisos realizados fuera de plazo
-            </h2>
-
-            <ul class="list-group">
-                {% for c in plazos.realizados_fuera_de_plazo %}
-                    <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
-                        <span>
-                            <strong>{{ c.solicitante }}</strong>
-                            · {{ c.funcionario.nombre }}
-
-                            <small class="d-block">
-                                Fecha comprometida:
-                                {{ c.fecha_comprometida|date:"d/m/Y" }}
-                            </small>
-
-                            <small class="d-block">
-                                Fecha de cierre:
-                                {{ c.fecha_cierre|date:"d/m/Y"|default:"No disponible" }}
-                            </small>
-                        </span>
-
-                        <a class="btn btn-sm btn-outline-danger"
-                           href="{% url 'agenda:compromiso_detail' c.pk %}">
-                            Ver
-                        </a>
-                    </li>
-                {% empty %}
-                    <li class="list-group-item text-body-secondary">
-                        No hay compromisos realizados fuera de plazo.
-                    </li>
-                {% endfor %}
-            </ul>
-
-        </div>
-    </div>
-
-{% else %}
+    <!-- LISTADO DE COMPROMISOS -->
 
     <div class="card shadow-sm mb-3">
-        <div class="card-body">
-            <form method="get" class="row g-2 align-items-end">
-
-                <div class="col-md-3">
-                    <label class="form-label" for="q">Buscar</label>
-                    <input class="form-control"
-                           id="q"
-                           name="q"
-                           value="{{ filtros.q|default:'' }}"
-                           placeholder="Solicitante u origen">
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label" for="estado">Estado</label>
-                    <select class="form-select" id="estado" name="estado">
-                        <option value="">Todos</option>
-
-                        {% for valor, etiqueta in estados %}
-                            <option value="{{ valor }}"
-                                {% if filtros.estado == valor %}selected{% endif %}>
-                                {{ etiqueta }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label" for="plazo">Plazo</label>
-                    <select class="form-select" id="plazo" name="plazo">
-                        <option value="">Todos</option>
-                        <option value="vencido"
-                            {% if filtros.plazo == "vencido" %}selected{% endif %}>
-                            Vencidos
-                        </option>
-                        <option value="por_vencer"
-                            {% if filtros.plazo == "por_vencer" %}selected{% endif %}>
-                            Por vencer
-                        </option>
-                        <option value="abiertos"
-                            {% if filtros.plazo == "abiertos" %}selected{% endif %}>
-                            Abiertos
-                        </option>
-                    </select>
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label" for="periodo">Período</label>
-                    <select class="form-select" id="periodo" name="periodo">
-                        <option value="">Todos</option>
-
-                        {% for p in periodos %}
-                            <option value="{{ p.pk }}"
-                                {% if filtros.periodo == p.pk|stringformat:"s" %}selected{% endif %}>
-                                {{ p }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                {% if delegaciones %}
-                    <div class="col-md-3">
-                        <label class="form-label" for="delegacion">
-                            Delegación
-                        </label>
-
-                        <select class="form-select"
-                                id="delegacion"
-                                name="delegacion">
-                            <option value="">Todas</option>
-
-                            {% for d in delegaciones %}
-                                <option value="{{ d.pk }}"
-                                    {% if filtros.delegacion == d.pk|stringformat:"s" %}selected{% endif %}>
-                                    {{ d.nombre }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                {% endif %}
-
-                <div class="col-md-3">
-                    <label class="form-label" for="funcionario">
-                        Responsable
-                    </label>
-
-                    <select class="form-select"
-                            id="funcionario"
-                            name="funcionario">
-                        <option value="">Todos</option>
-
-                        {% for f in funcionarios %}
-                            <option value="{{ f.pk }}"
-                                {% if filtros.funcionario == f.pk|stringformat:"s" %}selected{% endif %}>
-                                {{ f.nombre }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label" for="fecha_desde">Desde</label>
-                    <input class="form-control"
-                           type="date"
-                           id="fecha_desde"
-                           name="fecha_desde"
-                           value="{{ filtros.fecha_desde|default:'' }}">
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label" for="fecha_hasta">Hasta</label>
-                    <input class="form-control"
-                           type="date"
-                           id="fecha_hasta"
-                           name="fecha_hasta"
-                           value="{{ filtros.fecha_hasta|default:'' }}">
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label" for="territorio">
-                        Territorio
-                    </label>
-                    <input class="form-control"
-                           id="territorio"
-                           name="territorio"
-                           value="{{ filtros.territorio|default:'' }}">
-                </div>
-
-                <div class="col-12 d-flex gap-2">
-                    <button class="btn btn-primary" type="submit">
-                        Filtrar
-                    </button>
-
-                    <a class="btn btn-outline-secondary"
-                       href="{% url 'agenda:compromiso_list' %}">
-                        Limpiar filtros
-                    </a>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div class="row g-3 mb-3">
-
-        <div class="col-md-3">
-            <div class="card shadow-sm border-start border-danger border-4 h-100">
-                <div class="card-body">
-                    <div class="text-body-secondary">
-                        Vencidos en el resultado
-                    </div>
-                    <div class="fs-3 fw-bold">
-                        {{ plazos.vencidos.count }}
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="card shadow-sm border-start border-warning border-4 h-100">
-                <div class="card-body">
-                    <div class="text-body-secondary">
-                        Por vencer en el resultado
-                    </div>
-                    <div class="fs-3 fw-bold">
-                        {{ plazos.por_vencer.count }}
-                    </div>
-                    <small class="text-body-secondary">
-                        Próximos {{ plazos.dias_alerta }} días
-                    </small>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="card shadow-sm border-start border-danger border-4 h-100">
-                <div class="card-body">
-                    <div class="text-body-secondary">
-                        Realizados fuera de plazo
-                    </div>
-                    <div class="fs-3 fw-bold">
-                        {{ plazos.realizados_fuera_de_plazo|length }}
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-body-secondary">
-                        Compromisos encontrados
-                    </div>
-                    <div class="fs-3 fw-bold">
-                        {{ page_obj.paginator.count }}
-                    </div>
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-    <div class="card shadow-sm">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span>Agenda colectiva</span>
-
-            <a class="btn btn-sm btn-outline-secondary"
-               href="{% url 'agenda:resumen' %}">
-                Ver resumen completo
-            </a>
+        <div class="card-header">
+            Compromisos registrados
         </div>
 
         <div class="table-responsive">
@@ -817,13 +627,14 @@
                 <thead>
                     <tr>
                         <th>Fecha comprometida</th>
+                        <th>N.º</th>
                         <th>Solicitante</th>
                         <th>Origen</th>
                         <th>Responsable</th>
                         <th>Delegación</th>
                         <th>Estado</th>
                         <th>Plazo</th>
-                        <th></th>
+                        <th>Acciones</th>
                     </tr>
                 </thead>
 
@@ -838,10 +649,8 @@
                                 table-danger
                             {% endif %}
                         ">
-                            <td>
-                                {{ c.fecha_comprometida|date:"d/m/Y" }}
-                            </td>
-
+                            <td>{{ c.fecha_comprometida|date:"d/m/Y" }}</td>
+                            <td>#{{ c.pk }}</td>
                             <td>{{ c.solicitante }}</td>
                             <td>{{ c.origen }}</td>
                             <td>{{ c.funcionario.nombre }}</td>
@@ -850,29 +659,15 @@
 
                             <td>
                                 {% if c.plazo == "Vencido" %}
-                                    <span class="badge text-bg-danger">
-                                        Vencido
-                                    </span>
-
+                                    <span class="badge text-bg-danger">Vencido</span>
                                 {% elif c.plazo == "Por vencer" %}
-                                    <span class="badge text-bg-warning">
-                                        Por vencer
-                                    </span>
-
+                                    <span class="badge text-bg-warning">Por vencer</span>
                                 {% elif c.plazo == "Realizado fuera de plazo" %}
-                                    <span class="badge text-bg-danger">
-                                        Realizado fuera de plazo
-                                    </span>
-
+                                    <span class="badge text-bg-danger">Realizado fuera de plazo</span>
                                 {% elif c.plazo == "Realizado en plazo" %}
-                                    <span class="badge text-bg-success">
-                                        Realizado en plazo
-                                    </span>
-
+                                    <span class="badge text-bg-success">Realizado en plazo</span>
                                 {% else %}
-                                    <span class="badge text-bg-secondary">
-                                        {{ c.plazo }}
-                                    </span>
+                                    <span class="badge text-bg-secondary">{{ c.plazo }}</span>
                                 {% endif %}
                             </td>
 
@@ -885,7 +680,7 @@
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="8"
+                            <td colspan="9"
                                 class="text-center text-body-secondary py-4">
                                 No hay compromisos registrados para los filtros seleccionados.
                             </td>
@@ -896,6 +691,259 @@
         </div>
 
         {% include "partials/_pagination.html" %}
+    </div>
+
+    <!-- CONTROL DE PLAZOS: CONTRAÍDO INICIALMENTE -->
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-header">
+            <button class="btn btn-link text-decoration-none text-body fw-semibold p-0 w-100 text-start d-flex justify-content-between align-items-center"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#contenidoControlPlazos"
+                    aria-expanded="false"
+                    aria-controls="contenidoControlPlazos">
+                <span>
+                    <i class="bi bi-clock-history me-2"></i>
+                    Control de plazos
+                </span>
+                <i class="bi bi-chevron-down"></i>
+            </button>
+        </div>
+
+        <div class="collapse" id="contenidoControlPlazos">
+            <div class="card-body">
+
+                <!-- VENCIDOS -->
+
+                <section class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <h2 class="h6 text-danger mb-0">
+                            Compromisos vencidos
+                        </h2>
+                        <span class="badge text-bg-danger">
+                            {{ plazos.vencidos.count }}
+                        </span>
+                    </div>
+
+                    <ul class="list-group">
+                        {% for c in plazos.vencidos|slice:":5" %}
+                            <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
+                                <span>
+                                    <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                    · {{ c.funcionario.nombre }}
+
+                                    <small class="d-block">
+                                        Fecha comprometida:
+                                        {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                    </small>
+
+                                    <small class="d-block">
+                                        Estado: {{ c.estado }}
+                                    </small>
+                                </span>
+
+                                <a class="btn btn-sm btn-outline-danger"
+                                   href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                    Ver
+                                </a>
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item text-body-secondary">
+                                No hay compromisos vencidos.
+                            </li>
+                        {% endfor %}
+                    </ul>
+
+                    {% if plazos.vencidos.count > 5 %}
+                        <button class="btn btn-sm btn-outline-danger mt-2"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#vencidosRestantes">
+                            Ver los restantes ({{ plazos.vencidos.count|add:"-5" }})
+                        </button>
+
+                        <div class="collapse mt-2" id="vencidosRestantes">
+                            <ul class="list-group">
+                                {% for c in plazos.vencidos|slice:"5:" %}
+                                    <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
+                                        <span>
+                                            <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                            · {{ c.funcionario.nombre }}
+
+                                            <small class="d-block">
+                                                Fecha comprometida:
+                                                {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                            </small>
+
+                                            <small class="d-block">
+                                                Estado: {{ c.estado }}
+                                            </small>
+                                        </span>
+
+                                        <a class="btn btn-sm btn-outline-danger"
+                                           href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                            Ver
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                </section>
+
+                <!-- POR VENCER -->
+
+                <section class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <h2 class="h6 text-warning mb-0">
+                            Compromisos por vencer
+                        </h2>
+                        <span class="badge text-bg-warning">
+                            {{ plazos.por_vencer.count }}
+                        </span>
+                    </div>
+
+                    <ul class="list-group">
+                        {% for c in plazos.por_vencer|slice:":5" %}
+                            <li class="list-group-item list-group-item-warning d-flex justify-content-between align-items-center gap-2">
+                                <span>
+                                    <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                    · {{ c.funcionario.nombre }}
+
+                                    <small class="d-block">
+                                        Fecha comprometida:
+                                        {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                    </small>
+                                </span>
+
+                                <a class="btn btn-sm btn-outline-warning"
+                                   href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                    Ver
+                                </a>
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item text-body-secondary">
+                                No hay compromisos próximos a vencer.
+                            </li>
+                        {% endfor %}
+                    </ul>
+
+                    {% if plazos.por_vencer.count > 5 %}
+                        <button class="btn btn-sm btn-outline-warning mt-2"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#porVencerRestantes">
+                            Ver los restantes ({{ plazos.por_vencer.count|add:"-5" }})
+                        </button>
+
+                        <div class="collapse mt-2" id="porVencerRestantes">
+                            <ul class="list-group">
+                                {% for c in plazos.por_vencer|slice:"5:" %}
+                                    <li class="list-group-item list-group-item-warning d-flex justify-content-between align-items-center gap-2">
+                                        <span>
+                                            <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                            · {{ c.funcionario.nombre }}
+
+                                            <small class="d-block">
+                                                Fecha comprometida:
+                                                {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                            </small>
+                                        </span>
+
+                                        <a class="btn btn-sm btn-outline-warning"
+                                           href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                            Ver
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                </section>
+
+                <!-- REALIZADOS FUERA DE PLAZO -->
+
+                <section>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <h2 class="h6 text-danger mb-0">
+                            Compromisos realizados fuera de plazo
+                        </h2>
+                        <span class="badge text-bg-danger">
+                            {{ plazos.realizados_fuera_de_plazo|length }}
+                        </span>
+                    </div>
+
+                    <ul class="list-group">
+                        {% for c in plazos.realizados_fuera_de_plazo|slice:":5" %}
+                            <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
+                                <span>
+                                    <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                    · {{ c.funcionario.nombre }}
+
+                                    <small class="d-block">
+                                        Fecha comprometida:
+                                        {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                    </small>
+
+                                    <small class="d-block">
+                                        Fecha de cierre:
+                                        {{ c.fecha_cierre|date:"d/m/Y"|default:"No disponible" }}
+                                    </small>
+                                </span>
+
+                                <a class="btn btn-sm btn-outline-danger"
+                                   href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                    Ver
+                                </a>
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item text-body-secondary">
+                                No hay compromisos realizados fuera de plazo.
+                            </li>
+                        {% endfor %}
+                    </ul>
+
+                    {% if plazos.realizados_fuera_de_plazo|length > 5 %}
+                        <button class="btn btn-sm btn-outline-danger mt-2"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#realizadosFueraRestantes">
+                            Ver los restantes ({{ plazos.realizados_fuera_de_plazo|length|add:"-5" }})
+                        </button>
+
+                        <div class="collapse mt-2" id="realizadosFueraRestantes">
+                            <ul class="list-group">
+                                {% for c in plazos.realizados_fuera_de_plazo|slice:"5:" %}
+                                    <li class="list-group-item list-group-item-danger d-flex justify-content-between align-items-center gap-2">
+                                        <span>
+                                            <strong>#{{ c.pk }} · {{ c.solicitante }}</strong>
+                                            · {{ c.funcionario.nombre }}
+
+                                            <small class="d-block">
+                                                Fecha comprometida:
+                                                {{ c.fecha_comprometida|date:"d/m/Y" }}
+                                            </small>
+
+                                            <small class="d-block">
+                                                Fecha de cierre:
+                                                {{ c.fecha_cierre|date:"d/m/Y"|default:"No disponible" }}
+                                            </small>
+                                        </span>
+
+                                        <a class="btn btn-sm btn-outline-danger"
+                                           href="{% url 'agenda:compromiso_detail' c.pk %}">
+                                            Ver
+                                        </a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+                </section>
+
+            </div>
+        </div>
     </div>
 
 {% endif %}

@@ -48,7 +48,13 @@ from django.core.paginator import Paginator
 from core.pagination import PageSizeMixin, PAGE_SIZE_OPTIONS, get_page_size
 from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
-from core.decorators import permiso_requerido, funcionario_requerido
+from core.decorators import (
+    permiso_requerido,
+    funcionario_requerido,
+    rol_requerido,
+)
+from core.busquedas import consulta_busqueda_general
+from core.exportacion_pdf import exportar_excel_a_pdf
 
 class LecturaMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_SUPERVISION
@@ -777,11 +783,14 @@ class AjusteListView(PageSizeMixin, LecturaMixin, AmbitoDelegacionMixin, ModoMix
 
         q = filtros.get("q", "").strip()
         if q:
-            qs = qs.filter(
+            consulta = (
                 Q(motivo__icontains=q)
                 | Q(funcionario__nombre__icontains=q)
                 | Q(meta__item__nombre_item__icontains=q)
             )
+
+            consulta |= consulta_busqueda_general(qs, q)
+            qs = qs.filter(consulta).distinct()
 
         return qs.order_by("-id_ajuste")
 
@@ -1061,12 +1070,14 @@ def mi_desempeno(request):
                   _contexto_panel(request, funcionario, "personal", "Mi desempeño"))
 
 
-@permiso_requerido("indicadores.ver")
+
+@rol_requerido(*ROLES_SUPERVISION)
 def desempeno_funcionario(request, pk):
     """
-    Panel de un funcionario para supervisión,
+    Panel de desempeño de un funcionario para supervisión,
     respetando el ámbito de delegación autorizado.
     """
+
     qs = filtrar_por_ambito(
         Funcionario.objects.select_related(
             "cargo",
@@ -1076,7 +1087,10 @@ def desempeno_funcionario(request, pk):
         "delegacion_id",
     )
 
-    funcionario = get_object_or_404(qs, pk=pk)
+    funcionario = get_object_or_404(
+        qs,
+        pk=pk,
+    )
 
     return render(
         request,
@@ -1088,9 +1102,12 @@ def desempeno_funcionario(request, pk):
             f"Desempeño: {funcionario.nombre}",
         ),
     )
-@permiso_requerido("indicadores.ver")
+
+
+@rol_requerido(*ROLES_SUPERVISION)
 def semaforo(request):
     """Tablero de delegación (RF-029, HU-08, HU-18, HU-21)."""
+
     periodo = _periodo_seleccionado(request)
 
     funcionarios = filtrar_por_ambito(
@@ -1104,9 +1121,9 @@ def semaforo(request):
         "delegacion_id",
     )
 
-    delegacion_sel = request.GET.get("delegacion", "")
+    delegacion_sel = request.GET.get("delegacion", "").strip()
 
-    if delegacion_sel and es_transversal(request.user):
+    if delegacion_sel.isdigit() and es_transversal(request.user):
         funcionarios = funcionarios.filter(
             delegacion_id=delegacion_sel
         )
@@ -1511,11 +1528,14 @@ def exportar_ajustes_excel(request):
 
     q = filtros.get("q", "").strip()
     if q:
-        queryset = queryset.filter(
+        consulta = (
             Q(motivo__icontains=q)
             | Q(funcionario__nombre__icontains=q)
             | Q(meta__item__nombre_item__icontains=q)
         )
+
+        consulta |= consulta_busqueda_general(queryset, q)
+        queryset = queryset.filter(consulta).distinct()
 
     libro = Workbook()
     hoja = libro.active
@@ -1681,3 +1701,12 @@ def exportar_semaforo_excel(request):
     respuesta["Cache-Control"] = "private, no-store"
     libro.save(respuesta)
     return respuesta
+
+@permiso_requerido("reportes.exportar")
+def exportar_semaforo_pdf(request):
+    return exportar_excel_a_pdf(
+        request,
+        exportar_semaforo_excel,
+        "Informe de Semáforo de Delegación",
+        "semaforo_delegacion.pdf",
+    )

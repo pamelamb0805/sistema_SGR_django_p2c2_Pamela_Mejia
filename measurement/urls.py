@@ -73,6 +73,11 @@ urlpatterns = [
         name="semaforo_exportar_excel",
     ),
 
+    path(
+    "semaforo/exportar-pdf/",
+    views.exportar_semaforo_pdf,
+    name="semaforo_exportar_pdf",
+    ),
 
     path(
         "vista-global-cargos/",

@@ -16,7 +16,7 @@ from core.mixins import ROLES_TRANSVERSALES, tiene_rol
 
 from .models import Auditoria
 from .models import Auditoria, Notificacion
-
+from core.busquedas import consulta_busqueda_general
 
 # Quién puede consultar la auditoría: Administrador y Coordinador (auditoría del sistema).
 ROLES_AUDITORIA = ROLES_TRANSVERSALES
@@ -189,7 +189,15 @@ def filtrar_auditoria(queryset, datos):
         aplicados.append(f"Hasta {datos['fecha_hasta']:%d/%m/%Y}")
     if (datos.get("q") or "").strip():
         q = datos["q"].strip()
-        queryset = queryset.filter(Q(valor_anterior__icontains=q) | Q(valor_nuevo__icontains=q))
+
+        consulta = (
+            Q(valor_anterior__icontains=q)
+            | Q(valor_nuevo__icontains=q)
+        )
+
+        consulta |= consulta_busqueda_general(queryset, q)
+        queryset = queryset.filter(consulta).distinct()
+
         aplicados.append(f"Texto contiene «{q}»")
     return queryset, aplicados
 

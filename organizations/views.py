@@ -54,6 +54,7 @@ from django.utils import timezone
 from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
 from core.decorators import permiso_requerido
+from core.busquedas import consulta_busqueda_general
 
 # ---------------------------------------------------------------------------
 # Bloques reutilizables
@@ -112,13 +113,16 @@ class DelegacionListView(PageSizeMixin, LecturaMixin, AmbitoDelegacionMixin, Mod
         estado = self.request.GET.get("estado", "")
 
         if q:
-            qs = qs.filter(
+            consulta = (
                 Q(codigo__icontains=q)
                 | Q(nombre__icontains=q)
                 | Q(direccion__icontains=q)
                 | Q(comuna__icontains=q)
                 | Q(ambito__icontains=q)
             )
+
+            consulta |= consulta_busqueda_general(qs, q)
+            qs = qs.filter(consulta).distinct()
 
         if estado:
             qs = qs.filter(estado=estado)
@@ -235,9 +239,12 @@ class CargoListView(PageSizeMixin, LecturaMixin, ModoMixin, ListView):
         qs = super().get_queryset().prefetch_related("items")
         q = self.request.GET.get("q", "").strip()
 
-        return qs.filter(
-            nombre_cargo__icontains=q
-        ) if q else qs
+        if q:
+            consulta = Q(nombre_cargo__icontains=q)
+            consulta |= consulta_busqueda_general(qs, q)
+            qs = qs.filter(consulta).distinct()
+
+        return qs
 
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
@@ -456,10 +463,13 @@ class RolListView(PageSizeMixin, LecturaMixin, ModoMixin, ListView):
         alcance = self.request.GET.get("alcance", "").strip()
 
         if q:
-            qs = qs.filter(
+            consulta = (
                 Q(nombre_rol__icontains=q)
                 | Q(descripcion__icontains=q)
             )
+
+            consulta |= consulta_busqueda_general(qs, q)
+            qs = qs.filter(consulta).distinct()
 
         if alcance:
             qs = qs.filter(
@@ -562,16 +572,19 @@ class FuncionarioListView(
 
         g = self.request.GET
 
-        if g.get("q", "").strip():
-            q = g["q"].strip()
+        termino = g.get("q", "").strip()
 
-            qs = qs.filter(
-                Q(nombre__icontains=q)
+        if termino:
+            consulta = (
+                Q(nombre__icontains=termino)
                 | Q(
-                    identificador_institucional__icontains=q
+                    identificador_institucional__icontains=termino
                 )
             )
 
+            consulta |= consulta_busqueda_general(qs, termino)
+            qs = qs.filter(consulta).distinct()
+        
         if g.get("delegacion"):
             qs = qs.filter(
                 delegacion_id=g["delegacion"]
@@ -1017,7 +1030,7 @@ class UsuarioListView(
         estado = self.request.GET.get("estado", "").strip()
 
         if q:
-            queryset = queryset.filter(
+            consulta = (
                 Q(username__icontains=q)
                 | Q(email__icontains=q)
                 | Q(funcionario__nombre__icontains=q)
@@ -1027,8 +1040,11 @@ class UsuarioListView(
                 | Q(
                     funcionario__funcionario_roles__rol__nombre_rol__icontains=q
                 )
-            ).distinct()
+            )
 
+            consulta |= consulta_busqueda_general(queryset, q)
+            queryset = queryset.filter(consulta).distinct()
+        
         queryset = _filtrar_usuarios_por_estado(
             queryset,
             estado,
@@ -1201,13 +1217,16 @@ def exportar_delegaciones_excel(request):
     estado = request.GET.get("estado", "")
 
     if q:
-        queryset = queryset.filter(
+        consulta = (
             Q(codigo__icontains=q)
             | Q(nombre__icontains=q)
             | Q(direccion__icontains=q)
             | Q(comuna__icontains=q)
             | Q(ambito__icontains=q)
         )
+
+        consulta |= consulta_busqueda_general(queryset, q)
+        queryset = queryset.filter(consulta).distinct()
 
     if estado:
         queryset = queryset.filter(estado=estado)
@@ -1241,10 +1260,13 @@ def exportar_roles_excel(request):
     alcance = request.GET.get("alcance", "").strip()
 
     if q:
-        queryset = queryset.filter(
+        consulta = (
             Q(nombre_rol__icontains=q)
             | Q(descripcion__icontains=q)
         )
+
+        consulta |= consulta_busqueda_general(queryset, q)
+        queryset = queryset.filter(consulta).distinct()
 
     if alcance:
         queryset = queryset.filter(
@@ -1292,15 +1314,18 @@ def exportar_usuarios_excel(request):
     estado = request.GET.get("estado", "").strip()
 
     if q:
-        queryset = queryset.filter(
+        consulta = (
             Q(username__icontains=q)
             | Q(email__icontains=q)
             | Q(funcionario__nombre__icontains=q)
             | Q(
                 funcionario__funcionario_roles__rol__nombre_rol__icontains=q
             )
-        ).distinct()
+        )
 
+        consulta |= consulta_busqueda_general(queryset, q)
+        queryset = queryset.filter(consulta).distinct()
+    
     queryset = _filtrar_usuarios_por_estado(queryset, estado)
 
     filas = []
@@ -1410,11 +1435,14 @@ def exportar_funcionarios_excel(request):
     q = g.get("q", "").strip()
 
     if q:
-        queryset = queryset.filter(
+        consulta = (
             Q(nombre__icontains=q)
             | Q(identificador_institucional__icontains=q)
         )
 
+        consulta |= consulta_busqueda_general(queryset, q)
+        queryset = queryset.filter(consulta).distinct()
+    
     if g.get("delegacion"):
         queryset = queryset.filter(delegacion_id=g["delegacion"])
 
@@ -1483,8 +1511,10 @@ def exportar_cargos_excel(request):
 
     q = request.GET.get("q", "").strip()
     if q:
-        cargos = cargos.filter(nombre_cargo__icontains=q)
-
+        consulta = Q(nombre_cargo__icontains=q)
+        consulta |= consulta_busqueda_general(cargos, q)
+        cargos = cargos.filter(consulta).distinct()
+    
     libro = Workbook()
 
     hoja_cargos = libro.active

@@ -7,7 +7,7 @@ Privacidad (RNF-009): solo Funcionario y Delegado (de su delegación) y Administ
 acceden al módulo. Cada consulta de un caso queda registrada en la auditoría.
 """
 from django.contrib import messages
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -35,6 +35,7 @@ from openpyxl import Workbook
 from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
 from core.decorators import permiso_requerido
+from core.busquedas import consulta_busqueda_general
 
 class SocialMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_SOCIAL
@@ -113,8 +114,11 @@ class CasoListView(PageSizeMixin, SocialMixin, ModoMixin, ListView):
 
         g = self.request.GET
 
-        if g.get("q", "").strip():
-            qs = qs.filter(nombre__icontains=g["q"].strip())
+        termino = g.get("q", "").strip()
+        if termino:
+            consulta = Q(nombre__icontains=termino)
+            consulta |= consulta_busqueda_general(qs, termino)
+            qs = qs.filter(consulta).distinct()
 
         if g.get("territorio", "").strip():
             qs = qs.filter(
@@ -165,7 +169,9 @@ def exportar_casos_excel(request):
 
     q = filtros.get("q", "").strip()
     if q:
-        casos = casos.filter(nombre__icontains=q)
+        consulta = Q(nombre__icontains=q)
+        consulta |= consulta_busqueda_general(casos, q)
+        casos = casos.filter(consulta).distinct()
 
     territorio = filtros.get("territorio", "").strip()
     if territorio:

@@ -430,6 +430,24 @@
                         </a>
                     </li>
 
+                    <!-- INGRESAR SOLICITUD VECINAL -->
+                    <li class="nav-item">
+                        <a class="nav-link {% if name == 'solicitud_publica' %}active{% endif %}"
+                        href="{% url 'solicitudes:publica' %}"
+                        style="
+                            background-color: #f2d6d4;
+                            color: #641b1b;
+                            font-weight: 700;
+                            border: 1px solid #d9aaa6;
+                            border-radius: 8px;
+                            margin: 4px 8px;
+                            padding: 10px 12px;
+                        ">
+                            <i class="bi bi-megaphone-fill me-2" style="color: #641b1b;"></i>
+                            Ingresar solicitud vecinal
+                        </a>
+                    </li>
+                    
                     {% if sgr_funcionario %}
                     <li class="nav-item">
                         <a class="nav-link {% if name == 'mi_desempeno' %}active{% endif %}"
@@ -474,7 +492,7 @@
                     {% endif %}
 
                     <li class="nav-item">
-                        <a class="nav-link {% if ns == 'agenda' and name != 'resumen' %}active{% endif %}"
+                        <a class="nav-link {% if ns == 'agenda' %}active{% endif %}"
                            href="{% url 'agenda:compromiso_list' %}">
                             <i class="bi bi-calendar-event"></i>Agenda colectiva
                         </a>
@@ -487,13 +505,6 @@
                         </a>
                     </li>
                     {% endif %}
-
-                    <li class="nav-item">
-                        <a class="nav-link {% if ns == 'agenda' and name == 'resumen' %}active{% endif %}"
-                           href="{% url 'agenda:resumen' %}">
-                            <i class="bi bi-pie-chart"></i>Resumen de agenda
-                        </a>
-                    </li>
 
                     {% if sgr_puede_registrar or sgr_es_transversal %}
                     <li class="nav-item">
@@ -592,6 +603,22 @@
 
                     {% if user.is_superuser %}
                     <li class="sgr-nav-heading">Administración técnica</li>
+                    <!-- ADMINISTRACIÓN DE USUARIOS: SOLO ADMINISTRADOR / ROOT / SUPERUSUARIO -->
+                    <!-- ADMINISTRACIÓN DE USUARIOS: SOLO ADMINISTRADOR / ROOT / SUPERUSUARIO -->
+                    {% if user.is_superuser or user.username|lower == "root" or "Administrador" in sgr_roles %}
+
+                    <li class="sgr-nav-heading">Administración</li>
+
+                    <li class="nav-item">
+                        <a class="nav-link {% if ns == 'organizations' and name == 'usuario_list' %}active{% endif %}"
+                        href="{% url 'organizations:usuario_list' %}">
+                            <i class="bi bi-person-gear"></i>Administrar usuarios
+                        </a>
+                    </li>
+
+                    {% endif %}
+
+
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'admin:index' %}">
                             <i class="bi bi-shield-lock-fill"></i>Panel técnico

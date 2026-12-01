@@ -95,10 +95,13 @@ def tiene_rol(user, *roles):
     return bool(get_roles(user) & set(roles))
 
 
+
 def get_permisos(user):
     """
-    Obtiene todos los permisos funcionales de los roles asignados
-    al funcionario del usuario autenticado.
+    Une los permisos funcionales configurados en los roles del usuario.
+    Los permisos se almacenan como listas JSON en Rol.permisos.
+    El rol Administrador incorpora los permisos administrativos
+    transversales definidos por el sistema.
     """
     if not getattr(user, "is_authenticated", False):
         return set()
@@ -106,19 +109,29 @@ def get_permisos(user):
     if getattr(user, "is_superuser", False):
         return {"*"}
 
-    cache = getattr(user, "_sgr_permisos", None)
-
-    if cache is not None:
-        return cache
+    funcionario = get_funcionario(user)
+    if funcionario is None or not funcionario.activo:
+        return set()
 
     permisos = set()
-    funcionario = get_funcionario(user)
 
-    if funcionario is not None:
-        for rol in funcionario.roles.all():
-            permisos.update(rol.permisos or [])
+    for lista in funcionario.roles.values_list("permisos", flat=True):
+        if isinstance(lista, (list, tuple, set)):
+            permisos.update(
+                str(item).strip()
+                for item in lista
+                if item
+            )
 
-    user._sgr_permisos = permisos
+    # El Administrador puede gestionar los estados de compromisos.
+    if ROL_ADMINISTRADOR in get_roles(user):
+        permisos.update({
+            "agenda.estado",
+            "actividades.registrar",
+            "evidencias.ver",
+            "validaciones.ver",
+            "validaciones.gestionar",
+        })
 
     return permisos
 
@@ -159,10 +172,15 @@ def get_alcances(user):
     )
 
 
+
+
+
+
+
 def get_permisos(user):
     """
-    Une los permisos funcionales configurados en los roles del usuario.
-    Los permisos se almacenan como listas JSON en Rol.permisos.
+    Une los permisos funcionales configurados en los roles
+    y agrega las facultades transversales correspondientes.
     """
     if not getattr(user, "is_authenticated", False):
         return set()
@@ -171,16 +189,42 @@ def get_permisos(user):
         return {"*"}
 
     funcionario = get_funcionario(user)
+
     if funcionario is None or not funcionario.activo:
         return set()
 
     permisos = set()
+
     for lista in funcionario.roles.values_list("permisos", flat=True):
         if isinstance(lista, (list, tuple, set)):
-            permisos.update(str(item).strip() for item in lista if item)
+            permisos.update(
+                str(item).strip()
+                for item in lista
+                if item
+            )
+
+    roles = get_roles(user)
+
+    # Facultades transversales del Administrador.
+    if ROL_ADMINISTRADOR in roles:
+        permisos.update({
+            "agenda.estado",
+            "actividades.registrar",
+            "evidencias.ver",
+        })
+
+    # Funcionarios y Delegados pueden registrar y editar
+    # sus propias actividades, además de adjuntar evidencias.
+    if roles.intersection(ROLES_OPERATIVOS):
+        permisos.add("evidencias.registrar")
+
+        if "crear" in permisos:
+            permisos.add("actividades.registrar")
+
+        if "actualizar" in permisos:
+            permisos.add("actividades.editar")
 
     return permisos
-
 
 def tiene_permiso(user, *permisos):
     """
@@ -223,11 +267,19 @@ def get_delegaciones_autorizadas_ids(user):
     return sorted(ids)
 
 
+
 def es_transversal(user):
     """
     Determina si el usuario puede consultar todas las delegaciones.
+    Administrador y superadministrador tienen alcance municipal.
     """
+    if not getattr(user, "is_authenticated", False):
+        return False
+
     if getattr(user, "is_superuser", False):
+        return True
+
+    if tiene_rol(user, ROL_ADMINISTRADOR):
         return True
 
     return "global" in get_alcances(user)

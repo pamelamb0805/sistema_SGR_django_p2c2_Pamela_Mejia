@@ -457,7 +457,6 @@ class AccesoForm(BootstrapFormMixin, forms.Form):
 
         if usuario and usuario.pk:
             self.fields["username"].initial = usuario.username
-            self.fields["username"].disabled = True
             self.fields["email"].initial = usuario.email
 
             self.fields["password1"].help_text = (
@@ -618,8 +617,6 @@ class UsuarioAdminForm(BootstrapFormMixin, forms.ModelForm):
         delegaciones_actuales_ids = set()
 
         if self.instance and self.instance.pk:
-            self.fields["username"].disabled = True
-
             self.fields["password1"].help_text = (
                 "Déjala vacía si no deseas cambiar la contraseña."
             )

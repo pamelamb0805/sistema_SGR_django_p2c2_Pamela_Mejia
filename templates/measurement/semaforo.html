@@ -15,10 +15,254 @@
       <i class="bi bi-file-earmark-excel me-1"></i>
       Exportar Excel
     </a>
+
+    <a href="{% url 'measurement:semaforo_exportar_pdf' %}?periodo={{ periodo.pk }}{% if delegacion_sel %}&delegacion={{ delegacion_sel }}{% endif %}"
+       class="btn btn-danger">
+      <i class="bi bi-file-earmark-pdf me-1"></i>
+      Guardar PDF
+    </a>
   {% endif %}
 {% endblock %}
 
+{% block extra_css %}
+<style>
+  .traffic-dashboard {
+    --traffic-red: #dc3545;
+    --traffic-amber: #f5a623;
+    --traffic-green: #84cc16;
+    --traffic-dark: #14212b;
+    --traffic-housing: #303b46;
+  }
+
+  .traffic-hero {
+    display: grid;
+    grid-template-columns: minmax(190px, .75fr) minmax(0, 2fr);
+    overflow: hidden;
+    border-radius: 18px;
+    background: var(--traffic-dark);
+    color: #fff;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, .16);
+    margin-bottom: 1.5rem;
+  }
+
+  .traffic-hero-signal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+    background: #eef2f5;
+  }
+
+  .traffic-light {
+    width: 94px;
+    padding: 12px 10px;
+    border-radius: 25px;
+    background: #263440;
+    box-shadow: 0 8px 18px rgba(0,0,0,.22);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .traffic-light .lamp {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    display: block;
+    border: 5px solid #53616d;
+    opacity: .22;
+    filter: saturate(.45);
+    transition: opacity .2s ease, filter .2s ease, box-shadow .2s ease;
+  }
+
+  .traffic-light .lamp.red { background: var(--traffic-red); }
+  .traffic-light .lamp.amber { background: var(--traffic-amber); }
+  .traffic-light .lamp.green { background: var(--traffic-green); }
+
+  .traffic-light .lamp.active {
+    opacity: 1;
+    filter: saturate(1.2);
+    box-shadow: 0 0 0 3px rgba(255,255,255,.13),
+                0 0 20px currentColor;
+  }
+
+  .traffic-light .lamp.red.active { color: var(--traffic-red); }
+  .traffic-light .lamp.amber.active { color: var(--traffic-amber); }
+  .traffic-light .lamp.green.active { color: var(--traffic-green); }
+
+  .traffic-hero-info {
+    padding: 1.8rem 2rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .traffic-hero-info h2 {
+    font-weight: 750;
+    font-size: clamp(1.3rem, 2.5vw, 2rem);
+    margin-bottom: .45rem;
+  }
+
+  .traffic-hero-info .traffic-result {
+    font-size: clamp(2rem, 4vw, 3rem);
+    line-height: 1.1;
+    font-weight: 800;
+    margin: .3rem 0 .6rem;
+  }
+
+  .traffic-hero-info p {
+    color: #d5dee6;
+    margin-bottom: 1rem;
+  }
+
+  .traffic-hero-info .traffic-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .6rem;
+  }
+
+  .traffic-meta span {
+    border: 1px solid rgba(255,255,255,.22);
+    background: rgba(255,255,255,.08);
+    border-radius: 30px;
+    padding: .35rem .75rem;
+    font-size: .82rem;
+  }
+
+  .traffic-status-list {
+    display: grid;
+    gap: .8rem;
+  }
+
+  .traffic-status-item {
+    display: grid;
+    grid-template-columns: 62px 1fr;
+    align-items: center;
+    gap: 1rem;
+    padding: .9rem 1rem;
+    border-radius: 12px;
+    background: #303b46;
+    border-right: 5px solid transparent;
+  }
+
+  .traffic-status-item.red { border-color: var(--traffic-red); }
+  .traffic-status-item.amber { border-color: var(--traffic-amber); }
+  .traffic-status-item.green { border-color: var(--traffic-green); }
+
+  .traffic-status-icon {
+    width: 55px;
+    height: 55px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 1.65rem;
+  }
+
+  .traffic-status-item.red .traffic-status-icon { background: var(--traffic-red); }
+  .traffic-status-item.amber .traffic-status-icon { background: var(--traffic-amber); color: #263440; }
+  .traffic-status-item.green .traffic-status-icon { background: var(--traffic-green); color: #263440; }
+
+  .traffic-status-item strong {
+    display: block;
+    color: #fff;
+    font-size: 1rem;
+  }
+
+  .traffic-status-item small {
+    color: #d4dde5;
+  }
+
+  .traffic-kpi {
+    border: 0;
+    border-radius: 14px;
+    box-shadow: 0 5px 18px rgba(15,23,42,.07);
+    height: 100%;
+  }
+
+  .traffic-kpi .card-body { padding: 1.2rem; }
+  .traffic-kpi .kpi-value {
+    font-size: 1.85rem;
+    font-weight: 800;
+    margin-top: .25rem;
+  }
+
+  .traffic-count {
+    border-radius: 14px;
+    padding: 1.1rem;
+    height: 100%;
+    background: var(--bs-tertiary-bg);
+  }
+
+  .traffic-count .count-number {
+    font-size: 2rem;
+    font-weight: 800;
+  }
+
+  .traffic-count.red { border-left: 5px solid var(--traffic-red); }
+  .traffic-count.amber { border-left: 5px solid var(--traffic-amber); }
+  .traffic-count.green { border-left: 5px solid var(--traffic-green); }
+
+  .mini-traffic {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px 6px;
+    border-radius: 20px;
+    background: #263440;
+    vertical-align: middle;
+  }
+
+  .mini-traffic span {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    opacity: .22;
+  }
+
+  .mini-traffic .red { background: var(--traffic-red); }
+  .mini-traffic .amber { background: var(--traffic-amber); }
+  .mini-traffic .green { background: var(--traffic-green); }
+  .mini-traffic .active { opacity: 1; box-shadow: 0 0 5px currentColor; }
+
+  .traffic-table-status {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    flex-wrap: wrap;
+  }
+
+  .traffic-table-status .badge {
+    font-size: .75rem;
+  }
+
+  .traffic-section-title {
+    font-weight: 750;
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+  }
+
+  @media (max-width: 767px) {
+    .traffic-hero { grid-template-columns: 1fr; }
+    .traffic-hero-signal { padding: 1.2rem; }
+    .traffic-light {
+      width: auto;
+      flex-direction: row;
+      padding: 9px 12px;
+      border-radius: 40px;
+    }
+    .traffic-light .lamp {
+      width: 48px;
+      height: 48px;
+    }
+    .traffic-hero-info { padding: 1.4rem; }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
+<div class="traffic-dashboard">
 
 {% if periodo %}
 
@@ -26,16 +270,11 @@
   <div class="card shadow-sm mb-3">
     <div class="card-body">
       <form method="get" class="row g-3 align-items-end">
-
         <div class="col-md-5">
-          <label class="form-label" for="periodo">
-            Período de medición
-          </label>
-
+          <label class="form-label" for="periodo">Período de medición</label>
           <select class="form-select" name="periodo" id="periodo">
             {% for p in periodos %}
-              <option value="{{ p.pk }}"
-                      {% if periodo.pk == p.pk %}selected{% endif %}>
+              <option value="{{ p.pk }}" {% if periodo.pk == p.pk %}selected{% endif %}>
                 {{ p }}
               </option>
             {% endfor %}
@@ -44,18 +283,12 @@
 
         {% if delegaciones %}
           <div class="col-md-5">
-            <label class="form-label" for="delegacion">
-              Delegación
-            </label>
-
-            <select class="form-select"
-                    name="delegacion"
-                    id="delegacion">
+            <label class="form-label" for="delegacion">Delegación</label>
+            <select class="form-select" name="delegacion" id="delegacion">
               <option value="">Todas las delegaciones</option>
-
               {% for d in delegaciones %}
                 <option value="{{ d.pk }}"
-                        {% if delegacion_sel == d.pk|stringformat:"s" %}selected{% endif %}>
+                  {% if delegacion_sel == d.pk|stringformat:"s" %}selected{% endif %}>
                   {{ d.nombre }}
                 </option>
               {% endfor %}
@@ -65,203 +298,209 @@
 
         <div class="col-md-2">
           <button class="btn btn-primary w-100" type="submit">
-            <i class="bi bi-funnel me-1"></i>
-            Filtrar
+            <i class="bi bi-funnel me-1"></i> Filtrar
           </button>
         </div>
-
       </form>
     </div>
   </div>
 
   {% if resumen %}
 
-    <!-- Resumen global -->
+    <!-- SEMÁFORO VISUAL PRINCIPAL -->
+    <section class="traffic-hero">
+      <div class="traffic-hero-signal">
+        <div class="traffic-light" role="img"
+             aria-label="Semáforo global: {{ resumen.semaforo|default:'Sin datos' }}">
+          <span class="lamp red {% if resumen.semaforo == 'Rojo' %}active{% endif %}"></span>
+          <span class="lamp amber {% if resumen.semaforo == 'Ámbar' %}active{% endif %}"></span>
+          <span class="lamp green {% if resumen.semaforo == 'Verde' %}active{% endif %}"></span>
+        </div>
+      </div>
+
+      <div class="traffic-hero-info">
+        <div class="text-uppercase small fw-semibold opacity-75">
+          Estado general de la delegación
+        </div>
+
+        <h2>
+          {% if resumen.semaforo == "Verde" %}
+            Gestión en cumplimiento
+          {% elif resumen.semaforo == "Ámbar" %}
+            Gestión en estado de alerta
+          {% elif resumen.semaforo == "Rojo" %}
+            Gestión bajo el nivel esperado
+          {% else %}
+            Sin información suficiente
+          {% endif %}
+        </h2>
+
+        <div class="traffic-result">
+          {{ resumen.resultado_global|floatformat:2 }}%
+        </div>
+
+        <p>
+          Resultado global del período {{ periodo }}.
+          El indicador conserva los criterios de evaluación configurados
+          para el sistema.
+        </p>
+
+        <div class="traffic-meta">
+          <span><i class="bi bi-people me-1"></i>
+            {{ resumen.total_funcionarios }} funcionarios evaluados</span>
+          <span><i class="bi bi-calendar3 me-1"></i>
+            {{ periodo.fecha_inicio|date:"d/m/Y" }} – {{ periodo.fecha_termino|date:"d/m/Y" }}</span>
+          <span><i class="bi bi-traffic-light me-1"></i>
+            Estado: {{ resumen.semaforo|default:"Sin datos" }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEYENDA VISUAL -->
     <div class="row g-3 mb-4">
-
-      <div class="col-sm-6 col-xl">
-        <div class="card shadow-sm h-100">
-          <div class="card-body">
-            <div class="text-body-secondary small">
-              Funcionarios evaluados
-            </div>
-            <div class="fs-2 fw-semibold">
-              {{ resumen.total_funcionarios }}
-            </div>
+      <div class="col-md-4">
+        <div class="traffic-status-item red">
+          <div class="traffic-status-icon"><i class="bi bi-hand"></i></div>
+          <div>
+            <strong>Rojo · Bajo cumplimiento</strong>
+            <small>Requiere atención y seguimiento prioritario.</small>
           </div>
         </div>
       </div>
 
-      <div class="col-sm-6 col-xl">
-        <div class="card shadow-sm h-100">
-          <div class="card-body">
-            <div class="text-body-secondary small">
-              Promedio ponderado
-            </div>
-            <div class="fs-2 fw-semibold">
-              {{ resumen.promedio|floatformat:2 }} %
-            </div>
+      <div class="col-md-4">
+        <div class="traffic-status-item amber">
+          <div class="traffic-status-icon"><i class="bi bi-exclamation-triangle"></i></div>
+          <div>
+            <strong>Ámbar · En alerta</strong>
+            <small>Requiere seguimiento para mejorar el avance.</small>
           </div>
         </div>
       </div>
 
-      <div class="col-sm-6 col-xl">
-        <div class="card shadow-sm h-100">
-          <div class="card-body">
-            <div class="text-body-secondary small">
-              Meta esperada al día
-            </div>
-            <div class="fs-2 fw-semibold">
-              {{ resumen.meta_esperada|floatformat:2 }} %
-            </div>
+      <div class="col-md-4">
+        <div class="traffic-status-item green">
+          <div class="traffic-status-icon"><i class="bi bi-person-walking"></i></div>
+          <div>
+            <strong>Verde · En cumplimiento</strong>
+            <small>Avance acorde con el nivel esperado.</small>
           </div>
         </div>
       </div>
-
-      <div class="col-sm-6 col-xl">
-        <div class="card shadow-sm h-100">
-          <div class="card-body">
-            <div class="text-body-secondary small">
-              Resultado global
-            </div>
-            <div class="fs-2 fw-semibold">
-              {{ resumen.resultado_global|floatformat:2 }} %
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-sm-6 col-xl">
-        <div class="card shadow-sm h-100">
-          <div class="card-body">
-            <div class="text-body-secondary small">
-              Semáforo global
-            </div>
-
-            {% if resumen.semaforo == "Verde" %}
-              <span class="badge text-bg-success fs-6">Verde</span>
-            {% elif resumen.semaforo == "Ámbar" %}
-              <span class="badge text-bg-warning fs-6">Ámbar</span>
-            {% elif resumen.semaforo == "Rojo" %}
-              <span class="badge text-bg-danger fs-6">Rojo</span>
-            {% else %}
-              <span class="badge text-bg-secondary fs-6">
-                Sin datos
-              </span>
-            {% endif %}
-          </div>
-        </div>
-      </div>
-
     </div>
 
-    <!-- Actividad reciente de la delegación -->
+    <!-- INDICADORES GENERALES -->
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-xl">
+        <div class="card traffic-kpi">
+          <div class="card-body">
+            <div class="text-body-secondary small">Funcionarios evaluados</div>
+            <div class="kpi-value">{{ resumen.total_funcionarios }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-sm-6 col-xl">
+        <div class="card traffic-kpi">
+          <div class="card-body">
+            <div class="text-body-secondary small">Promedio ponderado</div>
+            <div class="kpi-value">{{ resumen.promedio|floatformat:2 }}%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-sm-6 col-xl">
+        <div class="card traffic-kpi">
+          <div class="card-body">
+            <div class="text-body-secondary small">Meta esperada al día</div>
+            <div class="kpi-value">{{ resumen.meta_esperada|floatformat:2 }}%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-sm-6 col-xl">
+        <div class="card traffic-kpi">
+          <div class="card-body">
+            <div class="text-body-secondary small">Resultado global</div>
+            <div class="kpi-value">{{ resumen.resultado_global|floatformat:2 }}%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVIDAD RECIENTE -->
     <div class="card shadow-sm mb-4">
       <div class="card-header">
-        <strong>
-          <i class="bi bi-clock-history me-1"></i>
+        <strong class="traffic-section-title">
+          <i class="bi bi-clock-history"></i>
           Actividad reciente de la delegación
         </strong>
       </div>
-
       <div class="card-body">
         <div class="row g-3">
-
-          <div class="col-sm-6 col-lg-6">
+          <div class="col-sm-6">
             <div class="border rounded p-3 h-100">
-              <div class="text-body-secondary small">
-                Registros válidos del período
-              </div>
-              <div class="fs-3 fw-semibold">
-                {{ resumen.total_registros_validos|default:0 }}
-              </div>
+              <div class="text-body-secondary small">Registros válidos del período</div>
+              <div class="fs-3 fw-semibold">{{ resumen.total_registros_validos|default:0 }}</div>
             </div>
           </div>
-
-          <div class="col-sm-6 col-lg-6">
+          <div class="col-sm-6">
             <div class="border rounded p-3 h-100">
-              <div class="text-body-secondary small">
-                Días transcurridos del período
-              </div>
-              <div class="fs-3 fw-semibold">
-                {{ resumen.dias_periodo_transcurridos|default:0 }}
-              </div>
+              <div class="text-body-secondary small">Días transcurridos del período</div>
+              <div class="fs-3 fw-semibold">{{ resumen.dias_periodo_transcurridos|default:0 }}</div>
             </div>
           </div>
-
         </div>
       </div>
     </div>
 
-    <!-- Distribución del semáforo -->
+    <!-- DISTRIBUCIÓN DEL SEMÁFORO -->
     <div class="card shadow-sm mb-4">
       <div class="card-header">
-        <strong>
-          <i class="bi bi-traffic-light me-1"></i>
+        <strong class="traffic-section-title">
+          <i class="bi bi-bar-chart-line"></i>
           Distribución del semáforo
         </strong>
       </div>
-
       <div class="card-body">
         <div class="row g-3 text-center">
-
           <div class="col-md-4">
-            <div class="border rounded p-3 h-100">
-              <div class="text-success fw-semibold">Verde</div>
-              <div class="fs-3">
-                {{ resumen.conteo.Verde|default:0 }}
-              </div>
-              <small class="text-body-secondary">
-                En cumplimiento
-              </small>
+            <div class="traffic-count green">
+              <div class="text-success fw-semibold">VERDE</div>
+              <div class="count-number">{{ resumen.conteo.Verde|default:0 }}</div>
+              <small class="text-body-secondary">En cumplimiento</small>
             </div>
           </div>
-
           <div class="col-md-4">
-            <div class="border rounded p-3 h-100">
-              <div class="text-warning fw-semibold">Ámbar</div>
-              <div class="fs-3">
-                {{ resumen.conteo.Ámbar|default:0 }}
-              </div>
-              <small class="text-body-secondary">
-                En alerta
-              </small>
+            <div class="traffic-count amber">
+              <div class="text-warning-emphasis fw-semibold">ÁMBAR</div>
+              <div class="count-number">{{ resumen.conteo.Ámbar|default:0 }}</div>
+              <small class="text-body-secondary">En alerta</small>
             </div>
           </div>
-
           <div class="col-md-4">
-            <div class="border rounded p-3 h-100">
-              <div class="text-danger fw-semibold">Rojo</div>
-              <div class="fs-3">
-                {{ resumen.conteo.Rojo|default:0 }}
-              </div>
-              <small class="text-body-secondary">
-                Bajo cumplimiento
-              </small>
+            <div class="traffic-count red">
+              <div class="text-danger fw-semibold">ROJO</div>
+              <div class="count-number">{{ resumen.conteo.Rojo|default:0 }}</div>
+              <small class="text-body-secondary">Bajo cumplimiento</small>
             </div>
           </div>
-
         </div>
       </div>
     </div>
 
-    <!-- Resultados por funcionario -->
+    <!-- RESULTADOS POR FUNCIONARIO -->
     <div class="card shadow-sm mb-4">
-
       <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <strong>
-          <i class="bi bi-people me-1"></i>
+        <strong class="traffic-section-title">
+          <i class="bi bi-people"></i>
           Desempeño y actividad reciente por funcionario
         </strong>
-
-        <span class="badge text-bg-secondary">
-          {{ resumen.total_funcionarios }} responsables
-        </span>
+        <span class="badge text-bg-secondary">{{ resumen.total_funcionarios }} responsables</span>
       </div>
 
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-
           <thead>
             <tr>
               <th>Funcionario</th>
@@ -283,35 +522,16 @@
 
           <tbody>
             {% for fila in resumen.filas %}
-
               <tr>
-                <td>
-                  <strong>{{ fila.funcionario.nombre }}</strong>
-                </td>
+                <td><strong>{{ fila.funcionario.nombre }}</strong></td>
+                <td>{{ fila.funcionario.delegacion }}</td>
+                <td>{{ fila.funcionario.cargo }}</td>
+
+                <td><strong>{{ fila.total_ponderado|floatformat:2 }}%</strong></td>
+                <td>{{ fila.meta_esperada|floatformat:2 }}%</td>
 
                 <td>
-                  {{ fila.funcionario.delegacion }}
-                </td>
-
-                <td>
-                  {{ fila.funcionario.cargo }}
-                </td>
-
-                <td>
-                  <strong>
-                    {{ fila.total_ponderado|floatformat:2 }} %
-                  </strong>
-                </td>
-
-                <td>
-                  {{ fila.meta_esperada|floatformat:2 }} %
-                </td>
-
-                <td>
-                  <strong>
-                    {{ fila.resultado_total|floatformat:2 }} %
-                  </strong>
-
+                  <strong>{{ fila.resultado_total|floatformat:2 }}%</strong>
                   {% if fila.ajustes %}
                     <div class="small text-body-secondary">
                       Ajustes: {{ fila.ajustes|floatformat:2 }}
@@ -320,74 +540,54 @@
                 </td>
 
                 <td>
-                  {% if fila.semaforo == "Verde" %}
-                    <span class="badge text-bg-success">Verde</span>
-                  {% elif fila.semaforo == "Ámbar" %}
-                    <span class="badge text-bg-warning">Ámbar</span>
-                  {% elif fila.semaforo == "Rojo" %}
-                    <span class="badge text-bg-danger">Rojo</span>
-                  {% else %}
-                    <span class="badge text-bg-secondary">
-                      {{ fila.semaforo|default:"Sin datos" }}
+                  <div class="traffic-table-status">
+                    <span class="mini-traffic" aria-hidden="true">
+                      <span class="red {% if fila.semaforo == 'Rojo' %}active{% endif %}"></span>
+                      <span class="amber {% if fila.semaforo == 'Ámbar' %}active{% endif %}"></span>
+                      <span class="green {% if fila.semaforo == 'Verde' %}active{% endif %}"></span>
                     </span>
-                  {% endif %}
+                    {% if fila.semaforo == "Verde" %}
+                      <span class="badge text-bg-success">Verde</span>
+                    {% elif fila.semaforo == "Ámbar" %}
+                      <span class="badge text-bg-warning">Ámbar</span>
+                    {% elif fila.semaforo == "Rojo" %}
+                      <span class="badge text-bg-danger">Rojo</span>
+                    {% else %}
+                      <span class="badge text-bg-secondary">{{ fila.semaforo|default:"Sin datos" }}</span>
+                    {% endif %}
+                  </div>
                 </td>
 
-                <!-- RF-030: último ingreso -->
                 <td>
                   {% if fila.ultimo_ingreso %}
                     {{ fila.ultimo_ingreso|date:"d/m/Y" }}
                   {% else %}
-                    <span class="text-body-secondary">
-                      Sin registros
-                    </span>
+                    <span class="text-body-secondary">Sin registros</span>
                   {% endif %}
                 </td>
 
-                <!-- RF-030: días sin ingreso -->
                 <td>
                   {% if fila.dias_sin_ingreso != None %}
                     {% if fila.dias_sin_ingreso > 7 %}
-                      <span class="badge text-bg-danger">
-                        {{ fila.dias_sin_ingreso }} días
-                      </span>
+                      <span class="badge text-bg-danger">{{ fila.dias_sin_ingreso }} días</span>
                     {% elif fila.dias_sin_ingreso > 3 %}
-                      <span class="badge text-bg-warning">
-                        {{ fila.dias_sin_ingreso }} días
-                      </span>
+                      <span class="badge text-bg-warning">{{ fila.dias_sin_ingreso }} días</span>
                     {% else %}
-                      <span class="badge text-bg-success">
-                        {{ fila.dias_sin_ingreso }} días
-                      </span>
+                      <span class="badge text-bg-success">{{ fila.dias_sin_ingreso }} días</span>
                     {% endif %}
                   {% else %}
-                    <span class="badge text-bg-secondary">
-                      Sin registros
-                    </span>
+                    <span class="badge text-bg-secondary">Sin registros</span>
                   {% endif %}
                 </td>
 
-                <!-- RF-030: cantidad de registros -->
-                <td>
-                  <strong>
-                    {{ fila.cantidad_registros|default:0 }}
-                  </strong>
-                </td>
-
-                <!-- RF-030: promedio diario -->
-                <td>
-                  {{ fila.promedio_diario|default:0|floatformat:2 }}
-                </td>
+                <td><strong>{{ fila.cantidad_registros|default:0 }}</strong></td>
+                <td>{{ fila.promedio_diario|default:0|floatformat:2 }}</td>
 
                 <td>
                   {% if fila.completa %}
-                    <span class="badge text-bg-success">
-                      100 %
-                    </span>
+                    <span class="badge text-bg-success">100%</span>
                   {% else %}
-                    <span class="badge text-bg-warning">
-                      {{ fila.suma_ponderadores|floatformat:2 }} %
-                    </span>
+                    <span class="badge text-bg-warning">{{ fila.suma_ponderadores|floatformat:2 }}%</span>
                   {% endif %}
                 </td>
 
@@ -398,8 +598,7 @@
                           data-bs-target="#detalle-funcionario-{{ fila.funcionario.pk }}"
                           aria-expanded="false"
                           aria-controls="detalle-funcionario-{{ fila.funcionario.pk }}">
-                    <i class="bi bi-chevron-down me-1"></i>
-                    Ver ítems
+                    <i class="bi bi-chevron-down me-1"></i> Ver ítems
                   </button>
                 </td>
 
@@ -411,22 +610,16 @@
                 </td>
               </tr>
 
-              <!-- Detalle desplegable por funcionario -->
+              <!-- DETALLE DESPLEGABLE -->
               <tr>
                 <td colspan="14" class="bg-body-tertiary p-3">
-
-                  <div class="collapse"
-                       id="detalle-funcionario-{{ fila.funcionario.pk }}">
-
+                  <div class="collapse" id="detalle-funcionario-{{ fila.funcionario.pk }}">
                     <div class="mb-2">
-                      <strong>
-                        Avance por ítem: {{ fila.funcionario.nombre }}
-                      </strong>
+                      <strong>Avance por ítem: {{ fila.funcionario.nombre }}</strong>
                     </div>
 
                     <div class="table-responsive">
                       <table class="table table-sm table-bordered bg-body mb-0">
-
                         <thead>
                           <tr>
                             <th>Ítem medible</th>
@@ -438,122 +631,74 @@
                             <th>Semáforo</th>
                           </tr>
                         </thead>
-
                         <tbody>
                           {% for item_fila in fila.filas %}
                             <tr>
                               <td>
-                                <strong>
-                                  {{ item_fila.item.nombre_item }}
-                                </strong>
-                                <div class="small text-body-secondary">
-                                  {{ item_fila.item.codigo }}
-                                </div>
+                                <strong>{{ item_fila.item.nombre_item }}</strong>
+                                <div class="small text-body-secondary">{{ item_fila.item.codigo }}</div>
                               </td>
-
-                              <td>
-                                {{ item_fila.avance|floatformat:2 }}
-                                {{ item_fila.datos_historicos.unidad }}
-                              </td>
-
-                              <td>
-                                {{ item_fila.datos_historicos.valor_objetivo }}
-                                {{ item_fila.datos_historicos.unidad }}
-                              </td>
-
-                              <td>
-                                {{ item_fila.cumplimiento|floatformat:2 }} %
-                              </td>
-
-                              <td>
-                                {{ item_fila.ponderador_historico|floatformat:2 }} %
-                              </td>
-
-                              <td>
-                                {{ item_fila.ponderado|floatformat:2 }} %
-                              </td>
-
+                              <td>{{ item_fila.avance|floatformat:2 }} {{ item_fila.datos_historicos.unidad }}</td>
+                              <td>{{ item_fila.datos_historicos.valor_objetivo }} {{ item_fila.datos_historicos.unidad }}</td>
+                              <td>{{ item_fila.cumplimiento|floatformat:2 }}%</td>
+                              <td>{{ item_fila.ponderador_historico|floatformat:2 }}%</td>
+                              <td>{{ item_fila.ponderado|floatformat:2 }}%</td>
                               <td>
                                 {% if item_fila.semaforo == "Verde" %}
-                                  <span class="badge text-bg-success">
-                                    Verde
-                                  </span>
+                                  <span class="badge text-bg-success">Verde</span>
                                 {% elif item_fila.semaforo == "Ámbar" %}
-                                  <span class="badge text-bg-warning">
-                                    Ámbar
-                                  </span>
+                                  <span class="badge text-bg-warning">Ámbar</span>
                                 {% elif item_fila.semaforo == "Rojo" %}
-                                  <span class="badge text-bg-danger">
-                                    Rojo
-                                  </span>
+                                  <span class="badge text-bg-danger">Rojo</span>
                                 {% else %}
-                                  <span class="badge text-bg-secondary">
-                                    {{ item_fila.semaforo|default:"Sin datos" }}
-                                  </span>
+                                  <span class="badge text-bg-secondary">{{ item_fila.semaforo|default:"Sin datos" }}</span>
                                 {% endif %}
                               </td>
                             </tr>
-
                           {% empty %}
                             <tr>
-                              <td colspan="7"
-                                  class="text-center text-body-secondary py-3">
-                                Este funcionario no tiene metas configuradas
-                                para el período.
+                              <td colspan="7" class="text-center text-body-secondary py-3">
+                                Este funcionario no tiene metas configuradas para el período.
                               </td>
                             </tr>
                           {% endfor %}
                         </tbody>
-
                         <tfoot>
                           <tr class="table-light">
-                            <th colspan="5" class="text-end">
-                              Total ponderado
-                            </th>
-                            <th>
-                              {{ fila.total_ponderado|floatformat:2 }} %
-                            </th>
+                            <th colspan="5" class="text-end">Total ponderado</th>
+                            <th>{{ fila.total_ponderado|floatformat:2 }}%</th>
                             <th></th>
                           </tr>
                         </tfoot>
-
                       </table>
                     </div>
-
                   </div>
-
                 </td>
               </tr>
 
             {% empty %}
               <tr>
-                <td colspan="14"
-                    class="text-center text-body-secondary py-4">
+                <td colspan="14" class="text-center text-body-secondary py-4">
                   No hay funcionarios activos con información para este período.
                 </td>
               </tr>
             {% endfor %}
           </tbody>
-
         </table>
       </div>
     </div>
 
-    <!-- Funcionarios bajo el umbral -->
+    <!-- FUNCIONARIOS BAJO EL UMBRAL -->
     {% if resumen.bajo_umbral %}
       <div class="card shadow-sm border-warning mb-4">
-
         <div class="card-header text-warning-emphasis">
-          <strong>
-            <i class="bi bi-exclamation-triangle me-1"></i>
+          <strong><i class="bi bi-exclamation-triangle me-1"></i>
             Funcionarios bajo el umbral colectivo
           </strong>
         </div>
-
         <div class="card-body">
           <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
-
               <thead>
                 <tr>
                   <th>Funcionario</th>
@@ -566,20 +711,12 @@
                   <th></th>
                 </tr>
               </thead>
-
               <tbody>
                 {% for fila in resumen.bajo_umbral %}
                   <tr>
                     <td>{{ fila.funcionario.nombre }}</td>
-
-                    <td>
-                      {{ fila.resultado_total|floatformat:2 }} %
-                    </td>
-
-                    <td>
-                      {{ fila.meta_esperada|floatformat:2 }} %
-                    </td>
-
+                    <td>{{ fila.resultado_total|floatformat:2 }}%</td>
+                    <td>{{ fila.meta_esperada|floatformat:2 }}%</td>
                     <td>
                       {% if fila.ultimo_ingreso %}
                         {{ fila.ultimo_ingreso|date:"d/m/Y" }}
@@ -587,7 +724,6 @@
                         Sin registros
                       {% endif %}
                     </td>
-
                     <td>
                       {% if fila.dias_sin_ingreso != None %}
                         {{ fila.dias_sin_ingreso }}
@@ -595,17 +731,15 @@
                         Sin registros
                       {% endif %}
                     </td>
-
+                    <td>{{ fila.cantidad_registros|default:0 }}</td>
                     <td>
-                      {{ fila.cantidad_registros|default:0 }}
-                    </td>
-
-                    <td>
-                      <span class="badge text-bg-danger">
-                        {{ fila.semaforo }}
+                      <span class="mini-traffic" aria-hidden="true">
+                        <span class="red active"></span>
+                        <span class="amber"></span>
+                        <span class="green"></span>
                       </span>
+                      <span class="badge text-bg-danger">{{ fila.semaforo }}</span>
                     </td>
-
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          href="{% url 'measurement:desempeno_funcionario' fila.funcionario.pk %}?periodo={{ periodo.pk }}">
@@ -615,11 +749,9 @@
                   </tr>
                 {% endfor %}
               </tbody>
-
             </table>
           </div>
         </div>
-
       </div>
     {% endif %}
 
@@ -633,23 +765,19 @@
     </div>
 
   {% else %}
-
     <div class="alert alert-info">
-      No hay información disponible para calcular el semáforo
-      en el período seleccionado.
+      No hay información disponible para calcular el semáforo en el período seleccionado.
     </div>
-
   {% endif %}
 
 {% else %}
-
   <div class="alert alert-warning">
     No hay períodos de medición registrados.
     Debes crear un período antes de consultar el semáforo.
   </div>
-
 {% endif %}
 
 {% include "partials/_pagination.html" %}
 
+</div>
 {% endblock %}

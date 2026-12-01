@@ -16,8 +16,16 @@ from django.views.generic import CreateView, DetailView, FormView, ListView, Upd
 
 from core.exceptions import ReglaNegocioError
 from core.mixins import (
-    ROLES_OPERATIVOS, ROLES_SUPERVISION, ROLES_VALIDACION, AccionPostView, GuardarMixin, ModoMixin,
-    RolRequeridoMixin, get_funcionario, tiene_rol,
+    ROLES_OPERATIVOS,
+    ROLES_SUPERVISION,
+    ROLES_VALIDACION,
+    ROL_ADMINISTRADOR,
+    AccionPostView,
+    GuardarMixin,
+    ModoMixin,
+    RolRequeridoMixin,
+    get_funcionario,
+    tiene_rol,
 )
 from measurement.models import Periodo
 from organizations.models import Funcionario, ItemMedible
@@ -37,9 +45,46 @@ from django.utils import timezone
 from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
 from core.decorators import permiso_requerido
+from core.busquedas import consulta_busqueda_general
+import re
 
 TIPOS_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "pdf": "application/pdf"}
 
+
+def filtrar_busqueda_actividad(queryset, termino):
+    """
+    Busca actividades por código ACT-0000866, número interno 866
+    o por los datos descriptivos del registro.
+    """
+    termino = (termino or "").strip()
+
+    if not termino:
+        return queryset
+
+    consulta = (
+        Q(accion__icontains=termino)
+        | Q(contacto__icontains=termino)
+        | Q(funcionario__nombre__icontains=termino)
+        | Q(funcionario__identificador_institucional__icontains=termino)
+        | Q(item__nombre_item__icontains=termino)
+        | Q(catalogo__nombre__icontains=termino)
+        | Q(catalogo_nombre__icontains=termino)
+    )
+
+    # Acepta ACT-0000866, act-0000866, 0000866 o 866.
+    coincidencia = re.fullmatch(
+        r"(?:ACT[-\s]?)?0*(\d+)",
+        termino,
+        flags=re.IGNORECASE,
+    )
+
+    if coincidencia:
+        id_actividad = int(coincidencia.group(1))
+        consulta |= Q(id_actividad=id_actividad)
+
+    consulta |= consulta_busqueda_general(queryset, termino)
+
+    return queryset.filter(consulta).distinct()
 
 class OperativoMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_OPERATIVOS
@@ -75,7 +120,7 @@ class ActividadListView(PageSizeMixin, RolRequeridoMixin, ModoMixin, ListView):
     paginate_by = 15
     page_size_session_key = "actividad_page_size"
     titulo = "Actividades"
-    roles_edicion = ROLES_OPERATIVOS
+    roles_edicion = ROLES_OPERATIVOS + (ROL_ADMINISTRADOR,)
 
     def get_queryset(self):
         from django.utils.dateparse import parse_date
@@ -143,8 +188,9 @@ class ActividadListView(PageSizeMixin, RolRequeridoMixin, ModoMixin, ListView):
         # Búsqueda general en los datos principales del registro.
         termino = filtros.get("q", "").strip()
 
+        
         if termino:
-            qs = qs.filter(
+            consulta = (
                 Q(accion__icontains=termino)
                 | Q(contacto__icontains=termino)
                 | Q(funcionario__nombre__icontains=termino)
@@ -155,6 +201,17 @@ class ActividadListView(PageSizeMixin, RolRequeridoMixin, ModoMixin, ListView):
                 | Q(catalogo__nombre__icontains=termino)
                 | Q(catalogo_nombre__icontains=termino)
             )
+
+            # Permite buscar por ID o código ACT-0000866.
+            codigo = termino.upper().replace("ACT-", "").strip()
+
+            if codigo.isdigit():
+                consulta |= Q(
+                    id_actividad=int(codigo.lstrip("0") or "0")
+                )
+
+            consulta |= consulta_busqueda_general(qs, termino)
+            qs = qs.filter(consulta).distinct()
 
         return qs.order_by("-fecha", "-id_actividad")
 
@@ -267,39 +324,74 @@ class _FormularioActividadMixin(ModoMixin, GuardarMixin):
         return kwargs
 
 
+
 class ActividadCreateView(OperativoMixin, _FormularioActividadMixin, CreateView):
-    permisos_permitidos = ('actividades.registrar',)
+    permisos_permitidos = ("actividades.registrar",)
+    roles_permitidos = ROLES_OPERATIVOS + (ROL_ADMINISTRADOR,)
+    roles_edicion = ROLES_OPERATIVOS + (ROL_ADMINISTRADOR,)
     titulo = "Registrar actividad"
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
 
-        kwargs["funcionario"] = get_funcionario(
-            self.request.user
+        es_administrador = tiene_rol(
+            self.request.user,
+            ROL_ADMINISTRADOR,
         )
 
-        kwargs["area"] = (
-            self.request.GET.get("area") or None
-        )
+        kwargs["permitir_asignar"] = es_administrador
+        kwargs["area"] = self.request.GET.get("area") or None
 
-        kwargs["instance"] = Actividad(
-            funcionario=get_funcionario(self.request.user)
-        )
+        if es_administrador:
+            # El Administrador debe seleccionar al responsable
+            # desde el formulario.
+            kwargs["instance"] = Actividad()
+        else:
+            # Los demás actores registran sus propias actividades.
+            funcionario = get_funcionario(self.request.user)
+
+            kwargs["funcionario"] = funcionario
+            kwargs["instance"] = Actividad(
+                funcionario=funcionario
+            )
 
         return kwargs
-    
+
     def guardar(self, form):
-        self.object = CRUDActividad.crear_actividad(form.instance, self.request.user)
-        self.mensaje_exito = (f"Actividad registrada. Identificador: {self.object.pk} · "
-                              f"Código: {self.object.codigo}. Ahora adjunte su evidencia.")
+        self.object = CRUDActividad.crear_actividad(
+            form.instance,
+            self.request.user,
+        )
+
+        self.mensaje_exito = (
+            f"Actividad registrada. Identificador: {self.object.pk} · "
+            f"Código: {self.object.codigo}. Ahora adjunte su evidencia."
+        )
 
     def get_success_url(self):
+        # Si el Administrador registra una actividad para otro
+        # funcionario, no debe crear otro compromiso automáticamente.
+        # El compromiso #129 ya existe en nuestro flujo.
+        if tiene_rol(self.request.user, ROL_ADMINISTRADOR):
+            return reverse(
+                "activities:actividad_detail",
+                args=[self.object.pk],
+            )
+
+        # Los funcionarios y delegados mantienen el flujo habitual.
         if self.object.ingreso_agenda_colectiva:
-            try:   # el compromiso se completa en la app agenda (si ya está disponible)
-                return reverse("agenda:compromiso_create") + f"?actividad={self.object.pk}"
+            try:
+                return (
+                    reverse("agenda:compromiso_create")
+                    + f"?actividad={self.object.pk}"
+                )
             except NoReverseMatch:
                 pass
-        return reverse("activities:actividad_detail", args=[self.object.pk])
+
+        return reverse(
+            "activities:actividad_detail",
+            args=[self.object.pk],
+        )
 
 
 class ActividadUpdateView(OperativoMixin, _FormularioActividadMixin, UpdateView):
@@ -524,15 +616,42 @@ class ValidacionBandejaView(
                 fecha_carga__date__lte=filtros["fecha_hasta"]
             )
 
+        
         q = filtros.get("q", "").strip()
 
         if q:
-            qs = qs.filter(
+            consulta = (
                 Q(codigo_evidencia__icontains=q)
                 | Q(actividad__accion__icontains=q)
+                | Q(actividad__contacto__icontains=q)
                 | Q(actividad__funcionario__nombre__icontains=q)
+                | Q(
+                    actividad__funcionario__identificador_institucional__icontains=q
+                )
                 | Q(actividad__item__nombre_item__icontains=q)
+                | Q(actividad__catalogo__nombre__icontains=q)
+                | Q(actividad__catalogo_nombre__icontains=q)
             )
+
+            if q.isdigit():
+                consulta |= (
+                    Q(id_evidencia=int(q))
+                    | Q(actividad__id_actividad=int(q))
+                )
+
+            coincidencia = re.fullmatch(
+                r"ACT[-\s]?0*(\d+)",
+                q,
+                flags=re.IGNORECASE,
+            )
+
+            if coincidencia:
+                consulta |= Q(
+                    actividad__id_actividad=int(coincidencia.group(1))
+                )
+
+            consulta |= consulta_busqueda_general(qs, q)
+            qs = qs.filter(consulta).distinct()
 
         return qs.select_related(
             "actividad",
@@ -716,7 +835,7 @@ def exportar_actividades_excel(request):
     termino = filtros.get("q", "").strip()
 
     if termino:
-        queryset = queryset.filter(
+        consulta = (
             Q(accion__icontains=termino)
             | Q(contacto__icontains=termino)
             | Q(funcionario__nombre__icontains=termino)
@@ -727,6 +846,16 @@ def exportar_actividades_excel(request):
             | Q(catalogo__nombre__icontains=termino)
             | Q(catalogo_nombre__icontains=termino)
         )
+
+        codigo = termino.upper().replace("ACT-", "").strip()
+
+        if codigo.isdigit():
+            consulta |= Q(
+                id_actividad=int(codigo.lstrip("0") or "0")
+            )
+
+        consulta |= consulta_busqueda_general(queryset, termino)
+        queryset = queryset.filter(consulta).distinct()
 
     libro = Workbook()
     hoja = libro.active
@@ -827,15 +956,43 @@ def exportar_validaciones_excel(request):
             fecha_carga__date__lte=filtros["fecha_hasta"]
         )
 
+    
     q = filtros.get("q", "").strip()
 
     if q:
-        queryset = queryset.filter(
+        consulta = (
             Q(codigo_evidencia__icontains=q)
             | Q(actividad__accion__icontains=q)
+            | Q(actividad__contacto__icontains=q)
             | Q(actividad__funcionario__nombre__icontains=q)
+            | Q(
+                actividad__funcionario__identificador_institucional__icontains=q
+            )
             | Q(actividad__item__nombre_item__icontains=q)
+            | Q(actividad__catalogo__nombre__icontains=q)
+            | Q(actividad__catalogo_nombre__icontains=q)
         )
+
+        if q.isdigit():
+            consulta |= (
+                Q(id_evidencia=int(q))
+                | Q(actividad__id_actividad=int(q))
+            )
+
+        coincidencia = re.fullmatch(
+            r"ACT[-\s]?0*(\d+)",
+            q,
+            flags=re.IGNORECASE,
+        )
+
+        if coincidencia:
+            consulta |= Q(
+                actividad__id_actividad=int(coincidencia.group(1))
+            )
+        consulta |= consulta_busqueda_general(queryset, q)
+        queryset = queryset.filter(consulta).distinct()
+
+
 
     queryset = queryset.select_related(
         "actividad",

@@ -310,7 +310,7 @@
 
 {% endif %}
 
-{% if modo == "form" %}
+{% if modo == "form" or open_modal %}
     {% include "partials/_modal_form.html" with modal_id="catalogoModal" %}
 {% endif %}
 
