@@ -47,4 +47,6 @@ urlpatterns = [
         views.GestionUpdateView.as_view(),
         name="gestion_update",
     ),
+    path("exportar-pdf/", views.exportar_casos_pdf, name="caso_exportar_pdf"),
+    path("estadisticas/exportar-pdf/", views.exportar_estadisticas_pdf, name="estadisticas_exportar_pdf"),
 ]
