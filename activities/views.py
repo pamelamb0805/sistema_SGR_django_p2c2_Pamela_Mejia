@@ -992,7 +992,6 @@ def exportar_validaciones_excel(request):
         consulta |= consulta_busqueda_general(queryset, q)
         queryset = queryset.filter(consulta).distinct()
 
-        queryset = queryset.filter(consulta)
 
 
     queryset = queryset.select_related(

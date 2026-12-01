@@ -125,7 +125,13 @@ def get_permisos(user):
 
     # El Administrador puede gestionar los estados de compromisos.
     if ROL_ADMINISTRADOR in get_roles(user):
-        permisos.add("agenda.estado")
+        permisos.update({
+            "agenda.estado",
+            "actividades.registrar",
+            "evidencias.ver",
+            "validaciones.ver",
+            "validaciones.gestionar",
+        })
 
     return permisos
 
@@ -168,14 +174,16 @@ def get_alcances(user):
 
 
 
+
 def get_permisos(user):
     """
-    Une los permisos funcionales configurados en los roles del usuario
+    Une los permisos funcionales configurados en los roles
     y agrega las facultades transversales del Administrador.
     """
     if not getattr(user, "is_authenticated", False):
         return set()
 
+    # El superadministrador conserva acceso total.
     if getattr(user, "is_superuser", False):
         return {"*"}
 
@@ -194,14 +202,21 @@ def get_permisos(user):
                 if item
             )
 
-    if ROL_ADMINISTRADOR in get_roles(user):
-        permisos.add("agenda.estado")
-        permisos.add("actividades.registrar")
+    roles = get_roles(user)
+
+    # Facultades transversales del Administrador.
+    if ROL_ADMINISTRADOR in roles:
+        permisos.update({
+            "agenda.estado",
+            "actividades.registrar",
+            "evidencias.ver",
+        })
 
     # Funcionario y Delegado pueden adjuntar evidencias
     # únicamente a sus propias actividades.
-    if get_roles(user).intersection(ROLES_OPERATIVOS):
+    if roles.intersection(ROLES_OPERATIVOS):
         permisos.add("evidencias.registrar")
+
     return permisos
 
 
@@ -246,11 +261,19 @@ def get_delegaciones_autorizadas_ids(user):
     return sorted(ids)
 
 
+
 def es_transversal(user):
     """
     Determina si el usuario puede consultar todas las delegaciones.
+    Administrador y superadministrador tienen alcance municipal.
     """
+    if not getattr(user, "is_authenticated", False):
+        return False
+
     if getattr(user, "is_superuser", False):
+        return True
+
+    if tiene_rol(user, ROL_ADMINISTRADOR):
         return True
 
     return "global" in get_alcances(user)
