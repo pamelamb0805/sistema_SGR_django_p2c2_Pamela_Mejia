@@ -36,6 +36,7 @@ from core.reporting import incorporar_metadatos_informe
 from core.reporting import informe_excel
 from core.decorators import permiso_requerido
 from core.busquedas import consulta_busqueda_general
+from core.exportacion_pdf import exportar_excel_a_pdf
 
 class SocialMixin(RolRequeridoMixin):
     roles_permitidos = ROLES_SOCIAL
@@ -841,3 +842,18 @@ def exportar_estadisticas_excel(request):
     libro.save(respuesta)
 
     return respuesta
+
+
+# Exportaciones PDF institucionales.
+def exportar_casos_pdf(request):
+    return exportar_excel_a_pdf(
+        request, exportar_casos_excel,
+        "Informe de atención social", "atencion_social.pdf",
+    )
+
+
+def exportar_estadisticas_pdf(request):
+    return exportar_excel_a_pdf(
+        request, exportar_estadisticas_excel,
+        "Estadísticas de atención social", "estadisticas_sociales.pdf",
+    )
