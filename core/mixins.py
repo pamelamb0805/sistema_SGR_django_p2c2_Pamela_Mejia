@@ -214,7 +214,7 @@ def get_permisos(user):
             "reportes.exportar",
         })
 
-    # Funcionarios y Delegados pueden registrar y editar
+    # Funcionarios y Delegados pueden registrar y editar.
     # sus propias actividades, además de adjuntar evidencias.
     if roles.intersection(ROLES_OPERATIVOS):
         permisos.add("evidencias.registrar")
